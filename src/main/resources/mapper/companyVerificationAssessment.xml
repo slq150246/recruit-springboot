@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CompanyVerificationAssessmentMapper。
+  包含语句：insert:insertAssessment、select:findByVerificationId。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CompanyVerificationAssessmentMapper">
+
+    <!-- 插入：insertAssessment -->
+    <insert id="insertAssessment" parameterType="com.recruit.domain.CompanyVerificationAssessment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company_verification_assessment
+        (verification_id, company_id, provider, credit_code, risk_score, decision, sampled, reasons)
+        VALUES
+        (#{verificationId}, #{companyId}, #{provider}, #{creditCode}, #{riskScore}, #{decision}, #{sampled}, #{reasons})
+    </insert>
+
+    <!-- 查询：findByVerificationId -->
+    <select id="findByVerificationId" resultType="com.recruit.domain.CompanyVerificationAssessment">
+        SELECT * FROM company_verification_assessment WHERE verification_id = #{verificationId}
+    </select>
+
+</mapper>

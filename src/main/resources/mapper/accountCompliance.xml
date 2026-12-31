@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.AccountComplianceMapper。
+  包含语句：delete:deleteMessagesByCandidate、delete:deleteConversationsByCandidate、delete:deleteResumeVersionsByCandidate、delete:deletePreferencesByCandidate、delete:deleteFavoritesByCandidate、delete:deleteNotificationsByUserId、delete:deleteCandidateFeedbackByCandidate、delete:deleteRecruiterMarksByCandidate、update:clearApplicationSnapshotsByCandidate、update:clearInterviewNotesByCandidate、delete:deleteInterviewRemindersByCandidate、delete:deleteInterviewReschedulesByCandidate、delete:deleteUserConsent、delete:deleteAuthState。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.AccountComplianceMapper">
+
+    <!-- 删除：deleteMessagesByCandidate -->
+    <delete id="deleteMessagesByCandidate">
+        DELETE FROM message WHERE conversation_id IN (SELECT id FROM conversation WHERE candidate_id = #{candidateId})
+    </delete>
+
+    <!-- 删除：deleteConversationsByCandidate -->
+    <delete id="deleteConversationsByCandidate">
+        DELETE FROM conversation WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 删除：deleteResumeVersionsByCandidate -->
+    <delete id="deleteResumeVersionsByCandidate">
+        DELETE FROM candidate_resume_version WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 删除：deletePreferencesByCandidate -->
+    <delete id="deletePreferencesByCandidate">
+        DELETE FROM candidate_preference WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 删除：deleteFavoritesByCandidate -->
+    <delete id="deleteFavoritesByCandidate">
+        DELETE FROM job_favorite WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 删除：deleteNotificationsByUserId -->
+    <delete id="deleteNotificationsByUserId">
+        DELETE FROM notification WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 删除：deleteCandidateFeedbackByCandidate -->
+    <delete id="deleteCandidateFeedbackByCandidate">
+        DELETE FROM candidate_feedback WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 删除：deleteRecruiterMarksByCandidate -->
+    <delete id="deleteRecruiterMarksByCandidate">
+        DELETE FROM recruiter_candidate_mark WHERE candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 更新：clearApplicationSnapshotsByCandidate -->
+    <update id="clearApplicationSnapshotsByCandidate">
+        UPDATE job_application SET resume_snapshot = '{}' WHERE candidate_id = #{candidateId}
+    </update>
+
+    <!-- 更新：clearInterviewNotesByCandidate -->
+    <update id="clearInterviewNotesByCandidate">
+        UPDATE job_interview SET note = NULL, location = NULL WHERE candidate_id = #{candidateId}
+    </update>
+
+    <!-- 删除：deleteInterviewRemindersByCandidate -->
+    <delete id="deleteInterviewRemindersByCandidate">
+        DELETE FROM job_interview_reminder
+        WHERE interview_id IN (SELECT id FROM job_interview WHERE candidate_id = #{candidateId})
+    </delete>
+
+    <!-- 删除：deleteInterviewReschedulesByCandidate -->
+    <delete id="deleteInterviewReschedulesByCandidate">
+        DELETE FROM job_interview_reschedule
+        WHERE interview_id IN (SELECT id FROM job_interview WHERE candidate_id = #{candidateId})
+    </delete>
+
+    <!-- 删除：deleteUserConsent -->
+    <delete id="deleteUserConsent">
+        DELETE FROM user_consent WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 删除：deleteAuthState -->
+    <delete id="deleteAuthState">
+        DELETE FROM user_auth_state WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

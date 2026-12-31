@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.OutboxMapper。
+  包含语句：insert:insertOutbox、select:selectPending、update:markPublished、update:markFailed。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.OutboxMapper">
+
+    <!-- 插入：insertOutbox -->
+    <insert id="insertOutbox" parameterType="com.recruit.domain.OutboxEvent" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO outbox_event (aggregate_type, aggregate_id, event_type, payload, status)
+        VALUES (#{aggregateType}, #{aggregateId}, #{eventType}, #{payload}, #{status})
+    </insert>
+
+    <!-- 查询：selectPending -->
+    <select id="selectPending" resultType="com.recruit.domain.OutboxEvent">
+        SELECT * FROM outbox_event
+        WHERE status = 'PENDING'
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- 更新：markPublished -->
+    <update id="markPublished">
+        UPDATE outbox_event SET status = 'PUBLISHED', published_at = NOW(3) WHERE id = #{id}
+    </update>
+
+    <!-- 更新：markFailed -->
+    <update id="markFailed">
+        UPDATE outbox_event
+        SET retry_count = retry_count + 1,
+            last_error = #{lastError},
+            status = CASE WHEN retry_count + 1 >= 5 THEN 'FAILED' ELSE 'PENDING' END
+        WHERE id = #{id}
+    </update>
+
+</mapper>

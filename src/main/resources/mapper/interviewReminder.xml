@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.InterviewReminderMapper。
+  包含语句：select:findDue、insert:insertIgnore。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.InterviewReminderMapper">
+
+    <!-- 查询：findDue -->
+    <select id="findDue" resultType="java.util.LinkedHashMap">
+        SELECT i.id AS interviewId,
+               i.job_id AS jobId,
+               i.candidate_id AS candidateId,
+               i.recruiter_id AS recruiterId,
+               i.round_no AS roundNo,
+               i.scheduled_at AS scheduledAt,
+               i.location_type AS locationType,
+               i.location AS location,
+               j.title AS jobTitle,
+               comp.name AS companyName,
+               cand.user_id AS candidateUserId,
+               rp.user_id AS recruiterUserId
+        FROM job_interview i
+        JOIN job j ON j.id = i.job_id
+        JOIN company comp ON comp.id = i.company_id
+        LEFT JOIN candidate_profile cand ON cand.id = i.candidate_id
+        LEFT JOIN recruiter_profile rp ON rp.id = i.recruiter_id
+        LEFT JOIN job_interview_reminder r
+          ON r.interview_id = i.id
+         AND r.reminder_type = #{reminderType}
+         AND r.scheduled_at = i.scheduled_at
+        WHERE i.status = 'CONFIRMED'
+          AND i.scheduled_at &gt;= #{from}
+          AND i.scheduled_at &lt;= #{to}
+          AND r.id IS NULL
+        ORDER BY i.scheduled_at ASC
+    </select>
+
+    <!-- 插入：insertIgnore -->
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO job_interview_reminder (interview_id, reminder_type, scheduled_at)
+        VALUES (#{interviewId}, #{reminderType}, #{scheduledAt})
+    </insert>
+
+</mapper>

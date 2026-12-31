@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CompanyMapper。
+  包含语句：insert:insertCompany、select:findCompanyById、select:listCompanies、select:listCompaniesPaged、select:countCompanies、select:countCompaniesFiltered、select:countPendingCompanies、update:updateVerification、select:listCompaniesForRenewalReminder、select:listTeamMembers、select:findExpiredVerifiedCompanyIds、update:markExpired、update:updateProfile、insert:insertRecruiter、select:findRecruiterByUserId、select:findRecruiterById、select:listRecruiterUserIdsByCompany、update:updateRecruiterEffective、update:updateRecruiterStatus、update:updateRecruiterAdmin、update:anonymizeRecruiter、update:updateRecruiterCompany、select:countActiveAdmins、select:countActiveMembers、update:archiveCompany。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CompanyMapper">
+
+    <!-- 插入：insertCompany -->
+    <insert id="insertCompany" parameterType="com.recruit.domain.Company" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company
+        (name, unified_social_credit_code, company_type, industry, industries, size, city, address, website, logo_url,
+         description, verified_status, verified_at, created_by_user_id)
+        VALUES
+        (#{name}, #{unifiedSocialCreditCode}, #{companyType}, #{industry}, #{industries}, #{size}, #{city}, #{address}, #{website}, #{logoUrl},
+         #{description}, #{verifiedStatus}, #{verifiedAt}, #{createdByUserId})
+    </insert>
+
+    <!-- 查询：findCompanyById -->
+    <select id="findCompanyById" resultType="com.recruit.domain.Company">
+        SELECT * FROM company WHERE id = #{id}
+    </select>
+
+    <!-- 查询：listCompanies -->
+    <select id="listCompanies" resultType="java.util.LinkedHashMap">
+        SELECT c.id AS companyId, c.name, c.company_type AS companyType, c.industry, c.industries, c.city,
+               c.verified_status AS verifiedStatus, c.verified_at AS verifiedAt,
+               c.archived_at AS archivedAt,
+               DATE_ADD(c.verified_at, INTERVAL 1 YEAR) AS verifiedExpiresAt, c.created_at AS createdAt,
+               (SELECT COUNT(*) FROM job j WHERE j.company_id = c.id) AS jobCount
+        FROM company c
+        ORDER BY c.id DESC
+    </select>
+
+    <!-- 查询：listCompaniesPaged -->
+    <select id="listCompaniesPaged" resultType="java.util.LinkedHashMap">
+        SELECT c.id AS companyId, c.name, c.company_type AS companyType, c.industry, c.industries, c.city,
+               c.verified_status AS verifiedStatus, c.verified_at AS verifiedAt,
+               c.archived_at AS archivedAt,
+               DATE_ADD(c.verified_at, INTERVAL 1 YEAR) AS verifiedExpiresAt, c.created_at AS createdAt,
+               (SELECT COUNT(*) FROM job j WHERE j.company_id = c.id) AS jobCount
+        FROM company c
+        <where>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND c.id = #{companyId}
+            </if>
+        </where>
+        ORDER BY c.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countCompanies -->
+    <select id="countCompanies" resultType="long">
+        SELECT COUNT(*) FROM company
+    </select>
+
+    <!-- 查询：countCompaniesFiltered -->
+    <select id="countCompaniesFiltered" resultType="long">
+        SELECT COUNT(*) FROM company c
+        <where>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND c.id = #{companyId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询：countPendingCompanies -->
+    <select id="countPendingCompanies" resultType="long">
+        SELECT COUNT(*) FROM company
+        WHERE archived_at IS NULL AND verified_status IN ('UNVERIFIED', 'PENDING')
+    </select>
+
+    <!-- 更新：updateVerification -->
+    <update id="updateVerification">
+        UPDATE company
+        SET verified_status = #{status}, verified_at = #{verifiedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：listCompaniesForRenewalReminder -->
+    <select id="listCompaniesForRenewalReminder" resultType="java.util.LinkedHashMap">
+        SELECT id AS companyId, name, verified_at AS verifiedAt,
+               DATE_ADD(verified_at, INTERVAL 1 YEAR) AS expiresAt
+        FROM company
+        WHERE verified_status = 'VERIFIED'
+          AND archived_at IS NULL
+          AND verified_at IS NOT NULL
+          AND verified_at &gt;= #{from}
+          AND verified_at &lt;= #{to}
+    </select>
+
+    <!-- 查询：listTeamMembers -->
+    <select id="listTeamMembers" resultType="java.util.LinkedHashMap">
+        SELECT r.id AS recruiterId, r.user_id AS userId, u.phone, u.nickname,
+               r.real_name AS realName, r.job_title AS jobTitle,
+               r.is_company_admin AS isCompanyAdmin, r.status, r.created_at AS createdAt
+        FROM recruiter_profile r
+        JOIN user_account u ON u.id = r.user_id
+        WHERE r.company_id = #{companyId} AND r.status IN ('ACTIVE','PENDING')
+        ORDER BY r.is_company_admin DESC, r.id
+    </select>
+
+    <!-- 查询：findExpiredVerifiedCompanyIds -->
+    <select id="findExpiredVerifiedCompanyIds" resultType="long">
+        SELECT id FROM company
+        WHERE verified_status = 'VERIFIED'
+          AND verified_at IS NOT NULL
+          AND verified_at &lt;= #{cutoff}
+    </select>
+
+    <!-- 更新：markExpired -->
+    <update id="markExpired">
+        UPDATE company
+        SET verified_status = 'EXPIRED'
+        WHERE verified_status = 'VERIFIED'
+          AND verified_at IS NOT NULL
+          AND verified_at &lt;= #{cutoff}
+    </update>
+
+    <!-- 更新：updateProfile -->
+    <update id="updateProfile" parameterType="com.recruit.domain.Company">
+        UPDATE company
+        SET name = #{name},
+            unified_social_credit_code = #{unifiedSocialCreditCode},
+            company_type = #{companyType},
+            industry = #{industry},
+            industries = #{industries},
+            size = #{size},
+            city = #{city},
+            address = #{address},
+            website = #{website},
+            logo_url = #{logoUrl},
+            description = #{description}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 插入：insertRecruiter -->
+    <insert id="insertRecruiter" parameterType="com.recruit.domain.RecruiterProfile" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO recruiter_profile
+        (user_id, company_id, real_name, job_title, work_phone, is_company_admin, status, last_effective_action_at)
+        VALUES
+        (#{userId}, #{companyId}, #{realName}, #{jobTitle}, #{workPhone}, #{isCompanyAdmin}, #{status}, #{lastEffectiveActionAt})
+    </insert>
+
+    <!-- 查询：findRecruiterByUserId -->
+    <select id="findRecruiterByUserId" resultType="com.recruit.domain.RecruiterProfile">
+        SELECT * FROM recruiter_profile WHERE user_id = #{userId}
+    </select>
+
+    <!-- 查询：findRecruiterById -->
+    <select id="findRecruiterById" resultType="com.recruit.domain.RecruiterProfile">
+        SELECT * FROM recruiter_profile WHERE id = #{id}
+    </select>
+
+    <!-- 查询：listRecruiterUserIdsByCompany -->
+    <select id="listRecruiterUserIdsByCompany" resultType="long">
+        SELECT user_id FROM recruiter_profile WHERE company_id = #{companyId} ORDER BY id
+    </select>
+
+    <!-- 更新：updateRecruiterEffective -->
+    <update id="updateRecruiterEffective">
+        UPDATE recruiter_profile SET last_effective_action_at = #{time} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateRecruiterStatus -->
+    <update id="updateRecruiterStatus">
+        UPDATE recruiter_profile SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateRecruiterAdmin -->
+    <update id="updateRecruiterAdmin">
+        UPDATE recruiter_profile SET is_company_admin = #{isCompanyAdmin} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：anonymizeRecruiter -->
+    <update id="anonymizeRecruiter">
+        UPDATE recruiter_profile
+        SET real_name = '已注销招聘者',
+            job_title = NULL,
+            work_phone = NULL,
+            is_company_admin = 0,
+            status = 'REMOVED'
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateRecruiterCompany -->
+    <update id="updateRecruiterCompany">
+        UPDATE recruiter_profile
+        SET company_id = #{companyId}, is_company_admin = #{isCompanyAdmin}, status = 'PENDING'
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：countActiveAdmins -->
+    <select id="countActiveAdmins" resultType="int">
+        SELECT COUNT(*) FROM recruiter_profile
+        WHERE company_id = #{companyId} AND status = 'ACTIVE' AND is_company_admin = 1
+    </select>
+
+    <!-- 查询：countActiveMembers -->
+    <select id="countActiveMembers" resultType="int">
+        SELECT COUNT(*) FROM recruiter_profile
+        WHERE company_id = #{companyId} AND status = 'ACTIVE'
+    </select>
+
+    <!-- 更新：archiveCompany -->
+    <update id="archiveCompany">
+        UPDATE company
+        SET archived_at = COALESCE(archived_at, NOW(3))
+        WHERE id = #{companyId}
+    </update>
+
+</mapper>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.RecruiterCandidateMarkMapper。
+  包含语句：select:findMark、insert:upsertMark。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.RecruiterCandidateMarkMapper">
+
+    <!-- 查询：findMark -->
+    <select id="findMark" resultType="com.recruit.domain.RecruiterCandidateMark">
+        SELECT * FROM recruiter_candidate_mark
+        WHERE company_id = #{companyId} AND candidate_id = #{candidateId}
+    </select>
+
+    <!-- 插入：upsertMark -->
+    <insert id="upsertMark" parameterType="com.recruit.domain.RecruiterCandidateMark">
+        INSERT INTO recruiter_candidate_mark
+        (company_id, candidate_id, favorite, tags, note, updated_by_user_id)
+        VALUES
+        (#{companyId}, #{candidateId}, #{favorite}, #{tags}, #{note}, #{updatedByUserId})
+        ON DUPLICATE KEY UPDATE
+        favorite = VALUES(favorite),
+        tags = VALUES(tags),
+        note = VALUES(note),
+        updated_by_user_id = VALUES(updated_by_user_id)
+    </insert>
+
+</mapper>

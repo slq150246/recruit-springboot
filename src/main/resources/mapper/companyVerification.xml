@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CompanyVerificationMapper。
+  包含语句：insert:insertVerification、select:findLatestByCompany、select:findById、update:updateReview、update:updateAuthorization。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CompanyVerificationMapper">
+
+    <!-- 插入：insertVerification -->
+    <insert id="insertVerification" parameterType="com.recruit.domain.CompanyVerification" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company_verification
+        (company_id, submitted_by_user_id, business_license_file_id, business_license_name,
+         authorization_file_id, authorization_name, note, status)
+        VALUES
+        (#{companyId}, #{submittedByUserId}, #{businessLicenseFileId}, #{businessLicenseName},
+         #{authorizationFileId}, #{authorizationName}, #{note}, #{status})
+    </insert>
+
+    <!-- 查询：findLatestByCompany -->
+    <select id="findLatestByCompany" resultType="com.recruit.domain.CompanyVerification">
+        SELECT * FROM company_verification
+        WHERE company_id = #{companyId}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.CompanyVerification">
+        SELECT * FROM company_verification WHERE id = #{id}
+    </select>
+
+    <!-- 更新：updateReview -->
+    <update id="updateReview">
+        UPDATE company_verification
+        SET status = #{status},
+            reviewer_user_id = #{reviewerUserId},
+            review_note = #{reviewNote},
+            reviewed_at = #{reviewedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateAuthorization -->
+    <update id="updateAuthorization">
+        UPDATE company_verification
+        SET authorization_file_id = #{authorizationFileId},
+            authorization_name = #{authorizationName},
+            note = COALESCE(#{note}, note)
+        WHERE id = #{id}
+    </update>
+
+</mapper>

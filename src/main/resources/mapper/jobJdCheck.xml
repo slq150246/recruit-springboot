@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobJdCheckMapper。
+  包含语句：insert:insertCheck、select:findById、update:resetStaleRunning、select:listPending、select:findLatestByJobAndHash、update:markRunning、update:markCompleted、update:markFailed、select:listRecentChecks、select:countRecentChecks。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobJdCheckMapper">
+
+    <!-- 插入：insertCheck -->
+    <insert id="insertCheck" parameterType="com.recruit.domain.JobJdCheck" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job_jd_check
+        (job_id, content_hash, status, declared_conflict, blocking_count, requested_by_user_id)
+        VALUES
+        (#{jobId}, #{contentHash}, #{status}, #{declaredConflict}, #{blockingCount}, #{requestedByUserId})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.JobJdCheck">
+        SELECT * FROM job_jd_check WHERE id = #{id}
+    </select>
+
+    <!-- 更新：resetStaleRunning -->
+    <update id="resetStaleRunning">
+        UPDATE job_jd_check
+        SET status = 'PENDING', started_at = NULL, error_message = NULL
+        WHERE status = 'RUNNING' AND started_at IS NOT NULL AND started_at &lt; #{cutoff}
+    </update>
+
+    <!-- 查询：listPending -->
+    <select id="listPending" resultType="com.recruit.domain.JobJdCheck">
+        SELECT * FROM job_jd_check
+        WHERE status = 'PENDING'
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询：findLatestByJobAndHash -->
+    <select id="findLatestByJobAndHash" resultType="com.recruit.domain.JobJdCheck">
+        SELECT * FROM job_jd_check
+        WHERE job_id = #{jobId} AND content_hash = #{contentHash}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 更新：markRunning -->
+    <update id="markRunning">
+        UPDATE job_jd_check
+        SET status = 'RUNNING', started_at = #{startedAt}, error_message = NULL
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <!-- 更新：markCompleted -->
+    <update id="markCompleted">
+        UPDATE job_jd_check
+        SET status = 'COMPLETED', source = #{source}, result = #{result},
+            declared_conflict = #{declaredConflict}, blocking_count = #{blockingCount},
+            finished_at = #{finishedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：markFailed -->
+    <update id="markFailed">
+        UPDATE job_jd_check
+        SET status = 'FAILED', error_message = #{errorMessage}, finished_at = #{finishedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：listRecentChecks -->
+    <select id="listRecentChecks" resultType="java.util.LinkedHashMap">
+        SELECT jc.id AS checkId,
+               jc.job_id AS jobId,
+               j.title AS jobTitle,
+               j.lifecycle_status AS jobStatus,
+               j.company_id AS companyId,
+               co.name AS companyName,
+               j.description AS jobDescription,
+               j.responsibilities AS jobResponsibilities,
+               j.requirements AS jobRequirements,
+               j.employment_type AS employmentType,
+               j.city AS jobCity,
+               j.salary_min AS salaryMin,
+               j.salary_max AS salaryMax,
+               j.salary_months AS salaryMonths,
+               j.experience_min AS experienceMin,
+               j.experience_max AS experienceMax,
+               j.education AS education,
+               j.contract_signer AS contractSigner,
+               j.work_site_type AS workSiteType,
+               j.client_name AS clientName,
+               j.industry AS jobIndustry,
+               j.skills AS jobSkills,
+               j.benefits AS jobBenefits,
+               jc.status AS status,
+               jc.source AS source,
+               jc.declared_conflict AS declaredConflict,
+               jc.blocking_count AS blockingCount,
+               jc.result AS result,
+               jc.error_message AS errorMessage,
+               jc.created_at AS createdAt,
+               jc.finished_at AS finishedAt,
+               jc.requested_by_user_id AS requestedByUserId,
+               u.nickname AS requesterName
+        FROM job_jd_check jc
+        JOIN job j ON j.id = jc.job_id
+        JOIN company co ON co.id = j.company_id
+        LEFT JOIN user_account u ON u.id = jc.requested_by_user_id
+        LEFT JOIN job_jd_check_admin_review ar ON ar.check_id = jc.id
+        <where>
+            <if test="status != null and status != ''">
+                AND jc.status = #{status}
+            </if>
+            <if test="reviewState == 'UNREVIEWED'">
+                AND ar.id IS NULL
+            </if>
+            <if test="reviewState == 'APPROVED'">
+                AND ar.decision = 'APPROVED'
+            </if>
+            <if test="reviewState == 'REJECTED'">
+                AND ar.decision = 'REJECTED'
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(co.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND co.id = #{companyId}
+            </if>
+            <if test="jobName != null and jobName != ''">
+                AND (
+                    LOCATE(#{jobName}, COALESCE(j.title, '')) &gt; 0
+                    OR LOCATE(#{jobName}, COALESCE(j.position_name, '')) &gt; 0
+                )
+            </if>
+            <if test="jobId != null">
+                AND j.id = #{jobId}
+            </if>
+        </where>
+        ORDER BY jc.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countRecentChecks -->
+    <select id="countRecentChecks" resultType="long">
+        SELECT COUNT(*)
+        FROM job_jd_check jc
+        JOIN job j ON j.id = jc.job_id
+        JOIN company co ON co.id = j.company_id
+        LEFT JOIN job_jd_check_admin_review ar ON ar.check_id = jc.id
+        <where>
+            <if test="status != null and status != ''">
+                AND jc.status = #{status}
+            </if>
+            <if test="reviewState == 'UNREVIEWED'">
+                AND ar.id IS NULL
+            </if>
+            <if test="reviewState == 'APPROVED'">
+                AND ar.decision = 'APPROVED'
+            </if>
+            <if test="reviewState == 'REJECTED'">
+                AND ar.decision = 'REJECTED'
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(co.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND co.id = #{companyId}
+            </if>
+            <if test="jobName != null and jobName != ''">
+                AND (
+                    LOCATE(#{jobName}, COALESCE(j.title, '')) &gt; 0
+                    OR LOCATE(#{jobName}, COALESCE(j.position_name, '')) &gt; 0
+                )
+            </if>
+            <if test="jobId != null">
+                AND j.id = #{jobId}
+            </if>
+        </where>
+    </select>
+
+</mapper>

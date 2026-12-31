@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CandidateResumeVersionMapper。
+  包含语句：select:listByCandidate、select:findByIdAndCandidate、select:findDefault、select:countByCandidate、insert:insert、update:update、update:clearDefault、update:setDefault、delete:deleteByIdAndCandidate、update:syncDefault、update:updateAttachment。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CandidateResumeVersionMapper">
+
+    <!-- 查询：listByCandidate -->
+    <select id="listByCandidate" resultType="com.recruit.domain.CandidateResumeVersion">
+        SELECT * FROM candidate_resume_version
+        WHERE candidate_id = #{candidateId}
+        ORDER BY is_default DESC, updated_at DESC, id DESC
+    </select>
+
+    <!-- 查询：findByIdAndCandidate -->
+    <select id="findByIdAndCandidate" resultType="com.recruit.domain.CandidateResumeVersion">
+        SELECT * FROM candidate_resume_version
+        WHERE id = #{id} AND candidate_id = #{candidateId}
+    </select>
+
+    <!-- 查询：findDefault -->
+    <select id="findDefault" resultType="com.recruit.domain.CandidateResumeVersion">
+        SELECT * FROM candidate_resume_version
+        WHERE candidate_id = #{candidateId} AND is_default = 1
+        ORDER BY id LIMIT 1
+    </select>
+
+    <!-- 查询：countByCandidate -->
+    <select id="countByCandidate" resultType="int">
+        SELECT COUNT(*) FROM candidate_resume_version WHERE candidate_id = #{candidateId}
+    </select>
+
+    <!-- 插入：insert -->
+    <insert id="insert" parameterType="com.recruit.domain.CandidateResumeVersion" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO candidate_resume_version
+        (candidate_id, name, structured_json, resume_text, file_id, is_default)
+        VALUES (#{candidateId}, #{name}, #{structuredJson}, #{resumeText}, #{fileId}, #{isDefault})
+    </insert>
+
+    <!-- 更新：update -->
+    <update id="update" parameterType="com.recruit.domain.CandidateResumeVersion">
+        UPDATE candidate_resume_version
+        SET name = #{name},
+            structured_json = #{structuredJson},
+            resume_text = #{resumeText},
+            file_id = #{fileId},
+            is_default = #{isDefault}
+        WHERE id = #{id} AND candidate_id = #{candidateId}
+    </update>
+
+    <!-- 更新：clearDefault -->
+    <update id="clearDefault">
+        UPDATE candidate_resume_version SET is_default = 0 WHERE candidate_id = #{candidateId}
+    </update>
+
+    <!-- 更新：setDefault -->
+    <update id="setDefault">
+        UPDATE candidate_resume_version SET is_default = 1 WHERE id = #{id} AND candidate_id = #{candidateId}
+    </update>
+
+    <!-- 删除：deleteByIdAndCandidate -->
+    <delete id="deleteByIdAndCandidate">
+        DELETE FROM candidate_resume_version WHERE id = #{id} AND candidate_id = #{candidateId}
+    </delete>
+
+    <!-- 更新：syncDefault -->
+    <update id="syncDefault">
+        UPDATE candidate_resume_version
+        SET structured_json = #{structuredJson},
+            resume_text = #{resumeText},
+            file_id = #{fileId}
+        WHERE candidate_id = #{candidateId} AND is_default = 1
+    </update>
+
+    <!-- 更新：updateAttachment -->
+    <update id="updateAttachment">
+        UPDATE candidate_resume_version
+        SET file_id = #{fileId}
+        WHERE id = #{id} AND candidate_id = #{candidateId}
+    </update>
+
+</mapper>

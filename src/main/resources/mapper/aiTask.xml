@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.AiTaskMapper。
+  包含语句：insert:insertAiTask、update:updateAiTask。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.AiTaskMapper">
+
+    <!-- 插入：insertAiTask -->
+    <insert id="insertAiTask" parameterType="com.recruit.domain.AiTask" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_task
+        (task_type, subject_type, subject_id, status, model, prompt_version, input_hash, created_at)
+        VALUES
+        (#{taskType}, #{subjectType}, #{subjectId}, #{status}, #{model}, #{promptVersion}, #{inputHash}, NOW(3))
+    </insert>
+
+    <!-- 更新：updateAiTask -->
+    <update id="updateAiTask" parameterType="com.recruit.domain.AiTask">
+        UPDATE ai_task
+        SET status = #{status},
+            result = #{result},
+            confidence = #{confidence},
+            error_message = #{errorMessage},
+            prompt_tokens = #{promptTokens},
+            completion_tokens = #{completionTokens},
+            latency_ms = #{latencyMs},
+            finished_at = NOW(3)
+        WHERE id = #{id}
+    </update>
+
+</mapper>

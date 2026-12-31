@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobJdCheckConfirmationMapper。
+  包含语句：insert:insertConfirmation、select:countByCheckId。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobJdCheckConfirmationMapper">
+
+    <!-- 插入：insertConfirmation -->
+    <insert id="insertConfirmation">
+        INSERT IGNORE INTO job_jd_check_confirmation (check_id, user_id, note)
+        VALUES (#{checkId}, #{userId}, #{note})
+    </insert>
+
+    <!-- 查询：countByCheckId -->
+    <select id="countByCheckId" resultType="int">
+        SELECT COUNT(*) FROM job_jd_check_confirmation WHERE check_id = #{checkId}
+    </select>
+
+</mapper>

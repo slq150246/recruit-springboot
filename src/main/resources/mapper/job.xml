@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobMapper。
+  包含语句：sql:cardColumns、insert:insertJob、update:updateJob、select:findJobById、select:listCardsByCompany、select:listCardsByIds、select:listAllCards、select:listPublishedJobs、select:listJobIdsByCompany、select:countJobs、select:countPublishedJobs、update:updateRecruiter、update:updateActivity、update:updateRenewal、update:updateLifecycle、update:publishJob、update:updateModeration、update:updateLastEffectiveAction、delete:deleteJob。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobMapper">
+
+    <!-- 公共 SQL 片段：cardColumns -->
+    <sql id="cardColumns">
+        j.id AS jobId, j.company_id AS companyId, j.recruiter_id AS recruiterId, j.title,
+        j.position_name AS positionName,
+        j.description, j.responsibilities, j.requirements, j.skills, j.industry, j.city, j.district, j.address,
+        j.work_mode AS workMode, j.employment_type AS employmentType, j.declaration_status AS declarationStatus,
+        j.contract_signer AS contractSigner, j.client_name AS clientName, j.work_site_type AS workSiteType,
+        j.salary_min AS salaryMin, j.salary_max AS salaryMax, j.salary_months AS salaryMonths, j.headcount,
+        j.education, j.experience_min AS experienceMin, j.experience_max AS experienceMax, j.benefits,
+        j.lifecycle_status AS lifecycleStatus, j.moderation_status AS moderationStatus, j.activity_level AS activityLevel,
+        j.last_effective_action_at AS lastEffectiveActionAt, j.last_renewed_at AS lastRenewedAt,
+        j.expires_at AS expiresAt, j.published_at AS publishedAt, j.closed_at AS closedAt,
+        j.applications_30d AS applications30d, j.handled_applications_30d AS handledApplications30d,
+        j.interviews_30d AS interviews30d, j.reply_rate_30d AS replyRate30d,
+        j.oldest_unhandled_application_at AS oldestUnhandledApplicationAt,
+        j.created_at AS createdAt, j.updated_at AS updatedAt,
+        c.name AS companyName, c.company_type AS companyType, c.verified_status AS companyVerified,
+        c.logo_url AS companyLogoUrl
+    </sql>
+
+    <!-- 插入：insertJob -->
+    <insert id="insertJob" parameterType="com.recruit.domain.Job" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job
+        (company_id, recruiter_id, title, position_name, description, responsibilities, requirements, skills, industry, city, district,
+         address, work_mode, employment_type, declaration_status, contract_signer, client_name, work_site_type,
+         salary_min, salary_max, salary_months, headcount, education, experience_min, experience_max, benefits,
+         lifecycle_status, moderation_status, activity_level, last_effective_action_at, last_renewed_at, expires_at,
+         published_at, closed_at, applications_30d, handled_applications_30d, interviews_30d, reply_rate_30d,
+         oldest_unhandled_application_at, duplicate_group_id, search_text, embedding_version)
+        VALUES
+        (#{companyId}, #{recruiterId}, #{title}, #{positionName}, #{description}, #{responsibilities}, #{requirements}, #{skills}, #{industry}, #{city}, #{district},
+         #{address}, #{workMode}, #{employmentType}, #{declarationStatus}, #{contractSigner}, #{clientName}, #{workSiteType},
+         #{salaryMin}, #{salaryMax}, #{salaryMonths}, #{headcount}, #{education}, #{experienceMin}, #{experienceMax}, #{benefits},
+         #{lifecycleStatus}, #{moderationStatus}, #{activityLevel}, #{lastEffectiveActionAt}, #{lastRenewedAt}, #{expiresAt},
+         #{publishedAt}, #{closedAt}, COALESCE(#{applications30d}, 0), COALESCE(#{handledApplications30d}, 0),
+         COALESCE(#{interviews30d}, 0), #{replyRate30d}, #{oldestUnhandledApplicationAt}, #{duplicateGroupId},
+         #{searchText}, #{embeddingVersion})
+    </insert>
+
+    <!-- 更新：updateJob -->
+    <update id="updateJob" parameterType="com.recruit.domain.Job">
+        UPDATE job
+        SET title = #{title},
+            position_name = #{positionName},
+            description = #{description},
+            responsibilities = #{responsibilities},
+            requirements = #{requirements},
+            skills = #{skills},
+            industry = #{industry},
+            city = #{city},
+            district = #{district},
+            address = #{address},
+            work_mode = #{workMode},
+            employment_type = #{employmentType},
+            declaration_status = #{declarationStatus},
+            contract_signer = #{contractSigner},
+            client_name = #{clientName},
+            work_site_type = #{workSiteType},
+            salary_min = #{salaryMin},
+            salary_max = #{salaryMax},
+            salary_months = #{salaryMonths},
+            headcount = #{headcount},
+            education = #{education},
+            experience_min = #{experienceMin},
+            experience_max = #{experienceMax},
+            benefits = #{benefits},
+            search_text = #{searchText}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：findJobById -->
+    <select id="findJobById" resultType="com.recruit.domain.Job">
+        SELECT * FROM job WHERE id = #{id}
+    </select>
+
+    <!-- 查询：listCardsByCompany -->
+    <select id="listCardsByCompany" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cardColumns"/>
+        FROM job j JOIN company c ON c.id = j.company_id
+        WHERE j.company_id = #{companyId}
+        ORDER BY j.created_at DESC
+    </select>
+
+    <!-- 查询：listCardsByIds -->
+    <select id="listCardsByIds" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cardColumns"/>
+        FROM job j JOIN company c ON c.id = j.company_id
+        WHERE j.id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </select>
+
+    <!-- 查询：listAllCards -->
+    <select id="listAllCards" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="cardColumns"/>
+        FROM job j JOIN company c ON c.id = j.company_id
+        ORDER BY j.created_at DESC
+    </select>
+
+    <!-- 查询：listPublishedJobs -->
+    <select id="listPublishedJobs" resultType="com.recruit.domain.Job">
+        SELECT * FROM job WHERE lifecycle_status = 'PUBLISHED' ORDER BY id
+    </select>
+
+    <!-- 查询：listJobIdsByCompany -->
+    <select id="listJobIdsByCompany" resultType="long">
+        SELECT id FROM job WHERE company_id = #{companyId} ORDER BY id
+    </select>
+
+    <!-- 查询：countJobs -->
+    <select id="countJobs" resultType="long">
+        SELECT COUNT(*) FROM job
+    </select>
+
+    <!-- 查询：countPublishedJobs -->
+    <select id="countPublishedJobs" resultType="long">
+        SELECT COUNT(*) FROM job WHERE lifecycle_status = 'PUBLISHED'
+    </select>
+
+    <!-- 更新：updateRecruiter -->
+    <update id="updateRecruiter">
+        UPDATE job SET recruiter_id = #{recruiterId} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateActivity -->
+    <update id="updateActivity" parameterType="com.recruit.domain.Job">
+        UPDATE job
+        SET applications_30d = #{applications30d},
+            handled_applications_30d = #{handledApplications30d},
+            interviews_30d = #{interviews30d},
+            reply_rate_30d = #{replyRate30d},
+            oldest_unhandled_application_at = #{oldestUnhandledApplicationAt},
+            activity_level = #{activityLevel}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateRenewal -->
+    <update id="updateRenewal">
+        UPDATE job
+        SET last_renewed_at = #{lastRenewedAt}, expires_at = #{expiresAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateLifecycle -->
+    <update id="updateLifecycle">
+        UPDATE job
+        SET lifecycle_status = #{status}, closed_at = #{closedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：publishJob -->
+    <update id="publishJob">
+        UPDATE job
+        SET lifecycle_status = 'PUBLISHED',
+            moderation_status = 'NORMAL',
+            activity_level = 'ACTIVE',
+            last_effective_action_at = #{now},
+            last_renewed_at = #{now},
+            expires_at = #{expiresAt},
+            published_at = #{now},
+            closed_at = NULL
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateModeration -->
+    <update id="updateModeration">
+        UPDATE job SET moderation_status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateLastEffectiveAction -->
+    <update id="updateLastEffectiveAction">
+        UPDATE job SET last_effective_action_at = #{time} WHERE id = #{id}
+    </update>
+
+    <!-- 删除：deleteJob -->
+    <delete id="deleteJob">
+        DELETE FROM job WHERE id = #{id}
+    </delete>
+
+</mapper>

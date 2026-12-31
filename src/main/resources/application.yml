@@ -1,0 +1,141 @@
+# 文件说明：后端运行配置：服务端口、MySQL、Redis、Elasticsearch、Kafka、AI、JWT、存储和任务参数。
+# 实现说明：此文件为运行配置或初始化脚本，不包含前端/后端业务代码。
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: recruit-backend
+  task:
+    scheduling:
+      pool:
+        size: 4
+  datasource:
+    url: jdbc:mysql://xxxx:3306/recruit?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: xxxx
+    password: "xxxx"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-init-sql: "SET time_zone = '+08:00'"
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      continue-on-error: false
+  data:
+    redis:
+      host: xx
+      port: 6379
+      password: "xxxx"
+      timeout: 2s
+  kafka:
+    bootstrap-servers: xxxx:9092
+    admin:
+      fail-fast: false
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: recruit-backend
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: record
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 60MB
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.recruit.domain
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+
+app:
+  jwt:
+    secret: "recruit-platform-dev-secret-change-me-2026-please-use-a-long-random-value"
+    expire-minutes: 1440
+  sms:
+    # 开发环境验证码写入日志并在 dev-mode 下返回 devCode。
+    # 生产环境设置 SMS_DEV_MODE=false。
+    # 短信供应商扩展点：aliyun（阿里云短信）或 webhook；生产环境必须配置真实供应商。
+    # dev-mode 仅用于开发阶段返回 devCode，不发送真实短信。
+    dev-mode: ${SMS_DEV_MODE:true}
+    provider: ${SMS_PROVIDER:}
+    webhook-url: ${SMS_WEBHOOK_URL:}
+    webhook-token: ${SMS_WEBHOOK_TOKEN:}
+    aliyun:
+      access-key-id: ${ALIYUN_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIYUN_ACCESS_KEY_SECRET:}
+      sign-name: ${ALIYUN_SMS_SIGN_NAME:}
+      template-code: ${ALIYUN_SMS_TEMPLATE_CODE:}
+      region-id: ${ALIYUN_SMS_REGION_ID:cn-hangzhou}
+      endpoint: ${ALIYUN_SMS_ENDPOINT:https://dysmsapi.aliyuncs.com}
+    code-ttl-seconds: 300
+    cooldown-seconds: 60
+  legal:
+    version: ${LEGAL_VERSION:2026-12}
+  evidence:
+    retention-days: ${EVIDENCE_RETENTION_DAYS:180}
+  storage:
+    windows-root: D:/files/recruit
+    linux-root: /home/files/recruit
+    max-file-size-bytes: 20971520
+  ai:
+    # 默认使用本地模型；可切回 OpenAI 兼容接口：
+    provider: ${AI_PROVIDER:xxxx}
+    base-url: ${AI_BASE_URL:http://xxxx}
+    model: ${AI_MODEL:xxxx}
+    api-key: ${DEEPSEEK_API_KEY:}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:180}
+    think: false
+    # 可用环境变量覆盖。
+    num-ctx: ${AI_NUM_CTX:262144}
+    num-predict: ${AI_NUM_PREDICT:2048}
+    repeat-penalty: ${AI_REPEAT_PENALTY:1.1}
+    repeat-last-n: ${AI_REPEAT_LAST_N:1024}
+    max-resume-chars: ${AI_MAX_RESUME_CHARS:120000}
+  search:
+    max-per-company-per-page: 2
+    max-per-agency-per-page: 3
+  verification:
+    auto-approve-enabled: true
+    risk-threshold: 30
+    random-sample-rate: 0.05
+  es:
+    base-url: http://xxxx:9200
+    username: xxxx
+    password: "xxxx"
+    index: recruit_jobs
+  kafka:
+    job-sync-topic: recruit.es.job-sync
+    report-triage-topic: recruit.ai.report-triage
+    jd-check-topic: recruit.ai.jd-check
+    dead-letter-topic: recruit.dead-letter
+  seed:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.recruit: INFO
+    org.mybatis: WARN
+    org.apache.kafka: WARN
+    org.springframework.kafka: WARN

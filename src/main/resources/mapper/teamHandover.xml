@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.TeamHandoverMapper。
+  包含语句：select:countJobsByRecruiter、select:countJobsByCompany、update:reassignJobs、update:reassignInterviews、update:reassignConversations。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.TeamHandoverMapper">
+
+    <!-- 查询：countJobsByRecruiter -->
+    <select id="countJobsByRecruiter" resultType="int">
+        SELECT COUNT(*) FROM job WHERE recruiter_id = #{recruiterId}
+    </select>
+
+    <!-- 查询：countJobsByCompany -->
+    <select id="countJobsByCompany" resultType="int">
+        SELECT COUNT(*) FROM job WHERE company_id = #{companyId}
+    </select>
+
+    <!-- 更新：reassignJobs -->
+    <update id="reassignJobs">
+        UPDATE job SET recruiter_id = #{toRecruiterId}
+        WHERE recruiter_id = #{fromRecruiterId}
+    </update>
+
+    <!-- 更新：reassignInterviews -->
+    <update id="reassignInterviews">
+        UPDATE job_interview SET recruiter_id = #{toRecruiterId}
+        WHERE recruiter_id = #{fromRecruiterId}
+    </update>
+
+    <!-- 更新：reassignConversations -->
+    <update id="reassignConversations">
+        UPDATE conversation SET recruiter_id = #{toRecruiterId}
+        WHERE recruiter_id = #{fromRecruiterId}
+    </update>
+
+</mapper>

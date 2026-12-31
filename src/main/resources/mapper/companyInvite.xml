@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CompanyInviteMapper。
+  包含语句：select:findActiveByCompany、select:findByCode、insert:insertInvite、update:markUsed、update:revokeActiveByCompany。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CompanyInviteMapper">
+
+    <!-- 查询：findActiveByCompany -->
+    <select id="findActiveByCompany" resultType="com.recruit.domain.CompanyInvite">
+        SELECT * FROM company_invite
+        WHERE company_id = #{companyId} AND status = 'ACTIVE' AND expires_at > NOW(3)
+        ORDER BY id DESC LIMIT 1
+    </select>
+
+    <!-- 查询：findByCode -->
+    <select id="findByCode" resultType="com.recruit.domain.CompanyInvite">
+        SELECT * FROM company_invite WHERE code = #{code}
+    </select>
+
+    <!-- 插入：insertInvite -->
+    <insert id="insertInvite" parameterType="com.recruit.domain.CompanyInvite"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO company_invite (company_id, code, created_by_user_id, status, expires_at)
+        VALUES (#{companyId}, #{code}, #{createdByUserId}, 'ACTIVE', #{expiresAt})
+    </insert>
+
+    <!-- 更新：markUsed -->
+    <update id="markUsed">
+        UPDATE company_invite
+        SET status = 'USED', used_by_user_id = #{usedByUserId}, used_at = #{usedAt}
+        WHERE id = #{id} AND status = 'ACTIVE'
+    </update>
+
+    <!-- 更新：revokeActiveByCompany -->
+    <update id="revokeActiveByCompany">
+        UPDATE company_invite SET status = 'REVOKED'
+        WHERE company_id = #{companyId} AND status = 'ACTIVE'
+    </update>
+
+</mapper>

@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.ReportMapper。
+  包含语句：insert:insertReport、select:findById、update:updateAiOutcome、update:updateResolve、update:updatePendingSecondReview、update:updateSecondReview、select:listReports、select:countReports、select:countReportsFiltered、select:listMyReports、insert:insertEvidence、update:updateEvidenceOcr、select:listResolvedReportIdsBefore、delete:deleteEvidenceByReport、select:listEvidenceByReport。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.ReportMapper">
+
+    <!-- 插入：insertReport -->
+    <insert id="insertReport" parameterType="com.recruit.domain.JobReport" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job_report
+        (reporter_user_id, target_type, target_id, job_id, reason_type, description, job_snapshot, status,
+         auto_actioned, human_review_required)
+        VALUES
+        (#{reporterUserId}, #{targetType}, #{targetId}, #{jobId}, #{reasonType}, #{description}, #{jobSnapshot}, #{status},
+         #{autoActioned}, #{humanReviewRequired})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.JobReport">
+        SELECT * FROM job_report WHERE id = #{id}
+    </select>
+
+    <!-- 更新：updateAiOutcome -->
+    <update id="updateAiOutcome">
+        UPDATE job_report
+        SET status = #{status},
+            ai_confidence = #{aiConfidence},
+            ai_result = #{aiResult},
+            auto_actioned = #{autoActioned},
+            human_review_required = #{humanReviewRequired}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateResolve -->
+    <update id="updateResolve">
+        UPDATE job_report
+        SET status = #{status},
+            resolution_action = #{resolutionAction},
+            resolution_note = #{resolutionNote},
+            resolved_by = #{resolvedBy},
+            resolved_at = #{resolvedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updatePendingSecondReview -->
+    <update id="updatePendingSecondReview">
+        UPDATE job_report
+        SET status = 'AWAITING_SECOND_REVIEW',
+            resolution_action = 'PENDING_PERMANENT_RESTRICT',
+            resolution_note = #{note},
+            resolved_by = #{firstReviewerId},
+            resolved_at = #{reviewedAt},
+            pending_violation_type = #{violationType}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateSecondReview -->
+    <update id="updateSecondReview">
+        UPDATE job_report
+        SET second_reviewer_id = #{reviewerId},
+            second_reviewed_at = #{reviewedAt},
+            second_review_note = #{note}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：listReports -->
+    <select id="listReports" resultType="java.util.LinkedHashMap">
+        SELECT r.id AS reportId, r.reason_type AS reasonType, r.status, r.description,
+               r.ai_confidence AS aiConfidence, r.auto_actioned AS autoActioned,
+               r.created_at AS createdAt, r.updated_at AS updatedAt,
+               r.job_id AS jobId, j.title AS jobTitle, c.id AS companyId, c.name AS companyName
+        FROM job_report r
+        LEFT JOIN job j ON j.id = r.job_id
+        LEFT JOIN company c ON c.id = j.company_id
+        <where>
+            <if test="status != null and status != ''">
+                AND r.status = #{status}
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND c.id = #{companyId}
+            </if>
+            <if test="jobName != null and jobName != ''">
+                AND (
+                    LOCATE(#{jobName}, COALESCE(j.title, '')) &gt; 0
+                    OR LOCATE(#{jobName}, COALESCE(j.position_name, '')) &gt; 0
+                )
+            </if>
+            <if test="jobId != null">
+                AND j.id = #{jobId}
+            </if>
+        </where>
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countReports -->
+    <select id="countReports" resultType="long">
+        SELECT COUNT(*) FROM job_report
+        <where>
+            <if test="status != null and status != ''">
+                status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询：countReportsFiltered -->
+    <select id="countReportsFiltered" resultType="long">
+        SELECT COUNT(*)
+        FROM job_report r
+        LEFT JOIN job j ON j.id = r.job_id
+        LEFT JOIN company c ON c.id = j.company_id
+        <where>
+            <if test="status != null and status != ''">
+                r.status = #{status}
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND c.id = #{companyId}
+            </if>
+            <if test="jobName != null and jobName != ''">
+                AND (
+                    LOCATE(#{jobName}, COALESCE(j.title, '')) &gt; 0
+                    OR LOCATE(#{jobName}, COALESCE(j.position_name, '')) &gt; 0
+                )
+            </if>
+            <if test="jobId != null">
+                AND j.id = #{jobId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询：listMyReports -->
+    <select id="listMyReports" resultType="java.util.LinkedHashMap">
+        SELECT r.id AS reportId, r.reason_type AS reasonType, r.status, r.created_at AS createdAt,
+               r.resolution_action AS resolutionAction, r.job_id AS jobId,
+               j.title AS jobTitle, c.name AS companyName
+        FROM job_report r
+        LEFT JOIN job j ON j.id = r.job_id
+        LEFT JOIN company c ON c.id = j.company_id
+        WHERE r.reporter_user_id = #{userId}
+        ORDER BY r.created_at DESC
+    </select>
+
+    <!-- 插入：insertEvidence -->
+    <insert id="insertEvidence" parameterType="com.recruit.domain.ReportEvidence" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO report_evidence (report_id, file_object_id, uploader_user_id, ocr_text, masked_text)
+        VALUES (#{reportId}, #{fileObjectId}, #{uploaderUserId}, #{ocrText}, #{maskedText})
+    </insert>
+
+    <!-- 更新：updateEvidenceOcr -->
+    <update id="updateEvidenceOcr">
+        UPDATE report_evidence SET ocr_text = #{ocrText} WHERE id = #{evidenceId}
+    </update>
+
+    <!-- 查询：listResolvedReportIdsBefore -->
+    <select id="listResolvedReportIdsBefore" resultType="long">
+        SELECT id FROM job_report
+        WHERE status IN ('CONFIRMED', 'REJECTED')
+          AND resolved_at IS NOT NULL
+          AND resolved_at &lt; #{cutoff}
+        ORDER BY id
+    </select>
+
+    <!-- 删除：deleteEvidenceByReport -->
+    <delete id="deleteEvidenceByReport">
+        DELETE FROM report_evidence WHERE report_id = #{reportId}
+    </delete>
+
+    <!-- 查询：listEvidenceByReport -->
+    <select id="listEvidenceByReport" resultType="java.util.LinkedHashMap">
+        SELECT e.id AS evidenceId, f.id AS fileId, f.original_name AS originalName,
+               f.mime_type AS mimeType, f.file_type AS fileType, f.purpose,
+               f.size_bytes AS sizeBytes, e.ocr_text AS ocrText, e.created_at AS createdAt
+        FROM report_evidence e
+        JOIN file_object f ON f.id = e.file_object_id
+        WHERE e.report_id = #{reportId}
+        ORDER BY e.id
+    </select>
+
+</mapper>

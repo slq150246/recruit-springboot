@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.ApplicationMapper。
+  包含语句：insert:insertApplication、select:findById、select:findByJobAndCandidate、update:updateStatus、update:markViewed、update:markResponded、update:withdraw、update:reapplyApplication、select:listByCandidate、select:listByCompany、select:statsByJob、select:countByJob。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.ApplicationMapper">
+
+    <!-- 插入：insertApplication -->
+    <insert id="insertApplication" parameterType="com.recruit.domain.JobApplication" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job_application (job_id, candidate_id, resume_snapshot, status, source)
+        VALUES (#{jobId}, #{candidateId}, #{resumeSnapshot}, #{status}, #{source})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.JobApplication">
+        SELECT * FROM job_application WHERE id = #{id}
+    </select>
+
+    <!-- 查询：findByJobAndCandidate -->
+    <select id="findByJobAndCandidate" resultType="com.recruit.domain.JobApplication">
+        SELECT * FROM job_application WHERE job_id = #{jobId} AND candidate_id = #{candidateId}
+    </select>
+
+    <!-- 更新：updateStatus -->
+    <update id="updateStatus">
+        UPDATE job_application
+        SET status = #{status},
+            last_status_at = #{lastStatusAt},
+            responded_at = COALESCE(responded_at, #{respondedAt})
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：markViewed -->
+    <update id="markViewed">
+        UPDATE job_application SET viewed_at = COALESCE(viewed_at, NOW(3)) WHERE id = #{id}
+    </update>
+
+    <!-- 更新：markResponded -->
+    <update id="markResponded">
+        UPDATE job_application
+        SET responded_at = COALESCE(responded_at, #{respondedAt})
+        WHERE job_id = #{jobId} AND candidate_id = #{candidateId}
+    </update>
+
+    <!-- 更新：withdraw -->
+    <update id="withdraw">
+        UPDATE job_application
+        SET status = 'WITHDRAWN', last_status_at = NOW(3)
+        WHERE id = #{id} AND candidate_id = #{candidateId} AND status NOT IN ('HIRED', 'WITHDRAWN')
+    </update>
+
+    <!-- 更新：reapplyApplication -->
+    <update id="reapplyApplication">
+        UPDATE job_application
+        SET resume_snapshot = #{resumeSnapshot},
+            status = 'SUBMITTED',
+            source = #{source},
+            created_at = NOW(3),
+            viewed_at = NULL,
+            responded_at = NULL,
+            last_status_at = NOW(3)
+        WHERE id = #{id} AND candidate_id = #{candidateId} AND status = 'WITHDRAWN'
+    </update>
+
+    <!-- 查询：listByCandidate -->
+    <select id="listByCandidate" resultType="java.util.LinkedHashMap">
+        SELECT a.id AS applicationId, a.status, a.created_at AS createdAt, a.responded_at AS respondedAt,
+               a.last_status_at AS lastStatusAt,
+               j.id AS jobId, j.title AS jobTitle, j.city, j.employment_type AS employmentType,
+               j.activity_level AS activityLevel, j.lifecycle_status AS lifecycleStatus,
+               c.id AS companyId, c.name AS companyName
+        FROM job_application a
+        JOIN job j ON j.id = a.job_id
+        JOIN company c ON c.id = j.company_id
+        WHERE a.candidate_id = #{candidateId}
+        ORDER BY a.created_at DESC
+    </select>
+
+    <!-- 查询：listByCompany -->
+    <select id="listByCompany" resultType="java.util.LinkedHashMap">
+        SELECT a.id AS applicationId, a.job_id AS jobId, j.title AS jobTitle,
+               a.status, a.created_at AS createdAt, a.responded_at AS respondedAt,
+               cand.id AS candidateId, cand.real_name AS candidateName, cand.current_city AS candidateCity,
+               cand.job_intent AS jobIntent, cand.education, cand.work_years AS workYears, cand.skills,
+               u.nickname AS candidateNickname
+        FROM job_application a
+        JOIN job j ON j.id = a.job_id
+        JOIN candidate_profile cand ON cand.id = a.candidate_id
+        JOIN user_account u ON u.id = cand.user_id
+        WHERE j.company_id = #{companyId}
+        <if test="jobId != null">
+            AND a.job_id = #{jobId}
+        </if>
+        ORDER BY a.created_at DESC
+    </select>
+
+    <!-- 查询：statsByJob -->
+    <select id="statsByJob" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS applications30d,
+               COALESCE(SUM(CASE WHEN responded_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS handledApplications,
+               COALESCE(SUM(CASE WHEN status IN ('INTERVIEW', 'OFFER', 'HIRED') THEN 1 ELSE 0 END), 0) AS interviews,
+               MIN(CASE WHEN responded_at IS NULL THEN created_at END) AS oldestUnhandled
+        FROM job_application
+        WHERE job_id = #{jobId}
+          AND created_at >= #{since}
+          AND status != 'WITHDRAWN'
+    </select>
+
+    <!-- 查询：countByJob -->
+    <select id="countByJob" resultType="long">
+        SELECT COUNT(*) FROM job_application WHERE job_id = #{jobId}
+    </select>
+
+</mapper>

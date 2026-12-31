@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobJdCheckAdminReviewMapper。
+  包含语句：select:findByCheckId、insert:upsertReview。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobJdCheckAdminReviewMapper">
+
+    <!-- 查询：findByCheckId -->
+    <select id="findByCheckId" resultType="com.recruit.domain.JobJdCheckAdminReview">
+        SELECT * FROM job_jd_check_admin_review WHERE check_id = #{checkId}
+    </select>
+
+    <!-- 插入：upsertReview -->
+    <insert id="upsertReview" parameterType="com.recruit.domain.JobJdCheckAdminReview">
+        INSERT INTO job_jd_check_admin_review (check_id, decision, note, reviewed_by_user_id)
+        VALUES (#{checkId}, #{decision}, #{note}, #{reviewedByUserId})
+        ON DUPLICATE KEY UPDATE
+        decision = VALUES(decision),
+        note = VALUES(note),
+        reviewed_by_user_id = VALUES(reviewed_by_user_id),
+        created_at = CURRENT_TIMESTAMP(3)
+    </insert>
+
+</mapper>

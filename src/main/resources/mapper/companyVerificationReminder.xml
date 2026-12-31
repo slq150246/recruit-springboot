@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CompanyVerificationReminderMapper。
+  包含语句：insert:insertReminderIgnore。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CompanyVerificationReminderMapper">
+
+    <!-- 插入：insertReminderIgnore -->
+    <insert id="insertReminderIgnore">
+        INSERT IGNORE INTO company_verification_reminder (company_id, reminder_type, cycle_verified_at)
+        VALUES (#{companyId}, #{reminderType}, #{cycleVerifiedAt})
+    </insert>
+
+</mapper>

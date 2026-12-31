@@ -1,0 +1,26 @@
+/*
+ * 文件说明：MyBatis Mapper 接口：InterviewMapper。定义数据库读写方法，SQL 在 resources/mapper 下对应 XML 中。主要方法：insertInterview、findById、updateInterview。
+ * 实现边界：本文件只负责自身业务或数据职责；跨模块流程由调用方 Service 编排。
+ */
+
+package com.recruit.mapper;
+
+import com.recruit.domain.JobInterview;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+import java.util.Map;
+
+@Mapper
+public interface InterviewMapper {
+    int insertInterview(JobInterview interview);
+
+    JobInterview findById(Long id);
+
+    int updateInterview(JobInterview interview);
+
+    List<Map<String, Object>> listByCandidate(Long candidateId);
+
+    List<Map<String, Object>> listByCompany(Long companyId);
+}

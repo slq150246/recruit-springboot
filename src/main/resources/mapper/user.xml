@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.UserMapper。
+  包含语句：insert:insertUser、select:findUserByPhone、select:findUserById、select:listAdminUserIds、select:listPlatformAccounts、select:listPlatformAccountsPaged、select:countPlatformAccounts、select:countUsers、update:updateLastLogin、update:updateCandidateLastActive、update:updateUserStatus、update:updatePassword、update:updateAuditorPermissions、update:anonymizeUser、insert:insertUserConsent、select:findTokenInvalidBefore、insert:upsertTokenInvalidBefore、insert:insertCandidateProfile、select:findCandidateByUserId、select:findCandidateById、update:updateCandidateProfile、insert:insertPreference、select:findPreferenceByCandidateId、update:updatePreference。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.UserMapper">
+
+    <!-- 插入：insertUser -->
+    <insert id="insertUser" parameterType="com.recruit.domain.UserAccount" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_account (phone, email, password_hash, nickname, avatar_url, user_type,
+                                  auditor_permissions, status, last_login_at)
+        VALUES (#{phone}, #{email}, #{passwordHash}, #{nickname}, #{avatarUrl}, #{userType},
+                #{auditorPermissions}, #{status}, #{lastLoginAt})
+    </insert>
+
+    <!-- 查询：findUserByPhone -->
+    <select id="findUserByPhone" resultType="com.recruit.domain.UserAccount">
+        SELECT * FROM user_account WHERE phone = #{phone}
+    </select>
+
+    <!-- 查询：findUserById -->
+    <select id="findUserById" resultType="com.recruit.domain.UserAccount">
+        SELECT * FROM user_account WHERE id = #{id}
+    </select>
+
+    <!-- 查询：listAdminUserIds -->
+    <select id="listAdminUserIds" resultType="long">
+        SELECT id FROM user_account WHERE user_type IN ('ADMIN', 'AUDITOR') AND status = 'ACTIVE' ORDER BY id
+    </select>
+
+    <!-- 查询：listPlatformAccounts -->
+    <select id="listPlatformAccounts" resultType="java.util.LinkedHashMap">
+        SELECT id AS userId, phone, nickname, user_type AS userType, auditor_permissions AS auditorPermissions,
+               status, last_login_at AS lastLoginAt, created_at AS createdAt
+        FROM user_account
+        WHERE user_type IN ('ADMIN', 'AUDITOR')
+          AND status &lt;&gt; 'DELETED'
+        ORDER BY FIELD(user_type, 'ADMIN', 'AUDITOR'), id
+    </select>
+
+    <!-- 查询：listPlatformAccountsPaged -->
+    <select id="listPlatformAccountsPaged" resultType="java.util.LinkedHashMap">
+        SELECT id AS userId, phone, nickname, user_type AS userType, auditor_permissions AS auditorPermissions,
+               status, last_login_at AS lastLoginAt, created_at AS createdAt
+        FROM user_account
+        <where>
+            user_type IN ('ADMIN', 'AUDITOR')
+            AND status &lt;&gt; 'DELETED'
+            <if test="userId != null">
+                AND id = #{userId}
+            </if>
+            <if test="phone != null and phone != ''">
+                AND LOCATE(#{phone}, COALESCE(phone, '')) &gt; 0
+            </if>
+            <if test="nickname != null and nickname != ''">
+                AND LOCATE(#{nickname}, COALESCE(nickname, '')) &gt; 0
+            </if>
+        </where>
+        ORDER BY FIELD(user_type, 'ADMIN', 'AUDITOR'), id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countPlatformAccounts -->
+    <select id="countPlatformAccounts" resultType="long">
+        SELECT COUNT(*) FROM user_account
+        WHERE user_type IN ('ADMIN', 'AUDITOR')
+          AND status &lt;&gt; 'DELETED'
+        <if test="userId != null">
+            AND id = #{userId}
+        </if>
+        <if test="phone != null and phone != ''">
+            AND LOCATE(#{phone}, COALESCE(phone, '')) &gt; 0
+        </if>
+        <if test="nickname != null and nickname != ''">
+            AND LOCATE(#{nickname}, COALESCE(nickname, '')) &gt; 0
+        </if>
+    </select>
+
+    <!-- 查询：countUsers -->
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(*) FROM user_account
+    </select>
+
+    <!-- 更新：updateLastLogin -->
+    <update id="updateLastLogin">
+        UPDATE user_account SET last_login_at = NOW(3) WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateCandidateLastActive -->
+    <update id="updateCandidateLastActive">
+        UPDATE candidate_profile SET last_active_at = NOW(3) WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateUserStatus -->
+    <update id="updateUserStatus">
+        UPDATE user_account SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updatePassword -->
+    <update id="updatePassword">
+        UPDATE user_account SET password_hash = #{passwordHash} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：updateAuditorPermissions -->
+    <update id="updateAuditorPermissions">
+        UPDATE user_account SET auditor_permissions = #{permissions} WHERE id = #{id}
+    </update>
+
+    <!-- 更新：anonymizeUser -->
+    <update id="anonymizeUser">
+        UPDATE user_account
+        SET phone = #{phone},
+            email = NULL,
+            password_hash = CONCAT('deleted-', id),
+            nickname = #{nickname},
+            avatar_url = NULL,
+            auditor_permissions = NULL,
+            status = 'DELETED'
+        WHERE id = #{id}
+    </update>
+
+    <!-- 插入：insertUserConsent -->
+    <insert id="insertUserConsent">
+        INSERT INTO user_consent (user_id, terms_version, privacy_version)
+        VALUES (#{userId}, #{termsVersion}, #{privacyVersion})
+        ON DUPLICATE KEY UPDATE
+            terms_version = VALUES(terms_version),
+            privacy_version = VALUES(privacy_version),
+            consented_at = CURRENT_TIMESTAMP(3)
+    </insert>
+
+    <!-- 查询：findTokenInvalidBefore -->
+    <select id="findTokenInvalidBefore" resultType="long">
+        SELECT token_invalid_before FROM user_auth_state WHERE user_id = #{userId}
+    </select>
+
+    <!-- 插入：upsertTokenInvalidBefore -->
+    <insert id="upsertTokenInvalidBefore">
+        INSERT INTO user_auth_state (user_id, token_invalid_before)
+        VALUES (#{userId}, #{epochMillis})
+        ON DUPLICATE KEY UPDATE token_invalid_before = #{epochMillis}
+    </insert>
+
+    <!-- 插入：insertCandidateProfile -->
+    <insert id="insertCandidateProfile" parameterType="com.recruit.domain.CandidateProfile" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO candidate_profile
+        (user_id, real_name, current_city, education, major, work_years, current_title, current_company, job_intent,
+         skills, resume_file_id, resume_text, resume_json, resume_visibility, consent_ai_at, consent_search_at,
+         completeness, last_active_at)
+        VALUES
+        (#{userId}, #{realName}, #{currentCity}, #{education}, #{major}, #{workYears}, #{currentTitle}, #{currentCompany}, #{jobIntent},
+         #{skills}, #{resumeFileId}, #{resumeText}, #{resumeJson}, #{resumeVisibility}, #{consentAiAt}, #{consentSearchAt},
+         #{completeness}, #{lastActiveAt})
+    </insert>
+
+    <!-- 查询：findCandidateByUserId -->
+    <select id="findCandidateByUserId" resultType="com.recruit.domain.CandidateProfile">
+        SELECT * FROM candidate_profile WHERE user_id = #{userId}
+    </select>
+
+    <!-- 查询：findCandidateById -->
+    <select id="findCandidateById" resultType="com.recruit.domain.CandidateProfile">
+        SELECT * FROM candidate_profile WHERE id = #{id}
+    </select>
+
+    <!-- 更新：updateCandidateProfile -->
+    <update id="updateCandidateProfile" parameterType="com.recruit.domain.CandidateProfile">
+        UPDATE candidate_profile
+        SET real_name = #{realName},
+            current_city = #{currentCity},
+            education = #{education},
+            major = #{major},
+            work_years = #{workYears},
+            current_title = #{currentTitle},
+            current_company = #{currentCompany},
+            job_intent = #{jobIntent},
+            skills = #{skills},
+            resume_file_id = #{resumeFileId},
+            resume_text = #{resumeText},
+            resume_json = #{resumeJson},
+            resume_visibility = #{resumeVisibility},
+            consent_ai_at = #{consentAiAt},
+            consent_search_at = #{consentSearchAt},
+            completeness = #{completeness},
+            last_active_at = #{lastActiveAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 插入：insertPreference -->
+    <insert id="insertPreference" parameterType="com.recruit.domain.CandidatePreference" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO candidate_preference
+        (candidate_id, expected_titles, expected_industries, cities, salary_min, salary_max, work_modes,
+         accept_outsourcing, accept_dispatch, accept_headhunter, exclude_company_ids)
+        VALUES
+        (#{candidateId}, #{expectedTitles}, #{expectedIndustries}, #{cities}, #{salaryMin}, #{salaryMax}, #{workModes},
+         #{acceptOutsourcing}, #{acceptDispatch}, #{acceptHeadhunter}, #{excludeCompanyIds})
+    </insert>
+
+    <!-- 查询：findPreferenceByCandidateId -->
+    <select id="findPreferenceByCandidateId" resultType="com.recruit.domain.CandidatePreference">
+        SELECT * FROM candidate_preference WHERE candidate_id = #{candidateId}
+    </select>
+
+    <!-- 更新：updatePreference -->
+    <update id="updatePreference" parameterType="com.recruit.domain.CandidatePreference">
+        UPDATE candidate_preference
+        SET expected_titles = #{expectedTitles},
+            expected_industries = #{expectedIndustries},
+            cities = #{cities},
+            salary_min = #{salaryMin},
+            salary_max = #{salaryMax},
+            work_modes = #{workModes},
+            accept_outsourcing = #{acceptOutsourcing},
+            accept_dispatch = #{acceptDispatch},
+            accept_headhunter = #{acceptHeadhunter},
+            exclude_company_ids = #{excludeCompanyIds}
+        WHERE candidate_id = #{candidateId}
+    </update>
+
+</mapper>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobJdCheckManualRequestMapper。
+  包含语句：select:findByCheckId、insert:insertRequest。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobJdCheckManualRequestMapper">
+
+    <!-- 查询：findByCheckId -->
+    <select id="findByCheckId" resultType="com.recruit.domain.JobJdCheckManualRequest">
+        SELECT * FROM job_jd_check_manual_request WHERE check_id = #{checkId}
+    </select>
+
+    <!-- 插入：insertRequest -->
+    <insert id="insertRequest" parameterType="com.recruit.domain.JobJdCheckManualRequest"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT IGNORE INTO job_jd_check_manual_request (check_id, job_id, requested_by_user_id, note)
+        VALUES (#{checkId}, #{jobId}, #{requestedByUserId}, #{note})
+    </insert>
+
+</mapper>

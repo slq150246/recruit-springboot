@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.ConversationMapper。
+  包含语句：insert:insertConversation、select:findById、select:findByJobAndCandidate、update:updateLastMessage、select:listForCandidate、select:listForRecruiter、select:listByCandidateAndCompany、insert:backfillMissingConversations、select:listStaleConversationIds、delete:deleteMessagesByConversationIds、delete:deleteConversationsByIds。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.ConversationMapper">
+
+    <!-- 插入：insertConversation -->
+    <insert id="insertConversation" parameterType="com.recruit.domain.Conversation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO conversation (job_id, candidate_id, recruiter_id, last_message_at)
+        VALUES (#{jobId}, #{candidateId}, #{recruiterId}, #{lastMessageAt})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.Conversation">
+        SELECT * FROM conversation WHERE id = #{id}
+    </select>
+
+    <!-- 查询：findByJobAndCandidate -->
+    <select id="findByJobAndCandidate" resultType="com.recruit.domain.Conversation">
+        SELECT * FROM conversation WHERE job_id = #{jobId} AND candidate_id = #{candidateId}
+    </select>
+
+    <!-- 更新：updateLastMessage -->
+    <update id="updateLastMessage">
+        UPDATE conversation SET last_message_at = #{lastMessageAt} WHERE id = #{id}
+    </update>
+
+    <!-- 查询：listForCandidate -->
+    <select id="listForCandidate" resultType="java.util.LinkedHashMap">
+        SELECT c.id AS conversationId, c.job_id AS jobId, j.title AS jobTitle,
+               j.lifecycle_status AS jobLifecycleStatus, j.activity_level AS jobActivityLevel,
+               comp.name AS companyName, c.last_message_at AS lastMessageAt,
+               rp.real_name AS otherName, ru.nickname AS otherNickname,
+               (SELECT CASE
+                           WHEN m.content_type = 'ONLINE_RESUME' THEN '[在线简历]'
+                           WHEN m.content_type = 'RESUME_ATTACHMENT' THEN '[简历附件]'
+                           WHEN m.content_type = 'RESUME_REQUEST' THEN '[索取简历附件]'
+                           ELSE m.content END
+                FROM message m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage,
+               (SELECT COUNT(*) FROM message m WHERE m.conversation_id = c.id
+                    AND m.sender_user_id != #{userId} AND m.read_at IS NULL) AS unreadCount
+        FROM conversation c
+        JOIN job j ON j.id = c.job_id
+        JOIN company comp ON comp.id = j.company_id
+        LEFT JOIN recruiter_profile rp ON rp.id = c.recruiter_id
+        LEFT JOIN user_account ru ON ru.id = rp.user_id
+        WHERE c.candidate_id = #{candidateId}
+        ORDER BY c.last_message_at DESC, c.id DESC
+    </select>
+
+    <!-- 查询：listForRecruiter -->
+    <select id="listForRecruiter" resultType="java.util.LinkedHashMap">
+        SELECT c.id AS conversationId, c.job_id AS jobId, j.title AS jobTitle,
+               j.lifecycle_status AS jobLifecycleStatus, j.activity_level AS jobActivityLevel,
+               comp.name AS companyName, c.last_message_at AS lastMessageAt,
+               cp.real_name AS otherName, cu.nickname AS otherNickname,
+               (SELECT CASE
+                           WHEN m.content_type = 'ONLINE_RESUME' THEN '[在线简历]'
+                           WHEN m.content_type = 'RESUME_ATTACHMENT' THEN '[简历附件]'
+                           WHEN m.content_type = 'RESUME_REQUEST' THEN '[索取简历附件]'
+                           ELSE m.content END
+                FROM message m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage,
+               (SELECT COUNT(*) FROM message m WHERE m.conversation_id = c.id
+                    AND m.sender_user_id != #{userId} AND m.read_at IS NULL) AS unreadCount
+        FROM conversation c
+        JOIN job j ON j.id = c.job_id
+        JOIN company comp ON comp.id = j.company_id
+        LEFT JOIN candidate_profile cp ON cp.id = c.candidate_id
+        LEFT JOIN user_account cu ON cu.id = cp.user_id
+        WHERE j.company_id = #{companyId}
+        ORDER BY c.last_message_at DESC, c.id DESC
+    </select>
+
+    <!-- 查询：listByCandidateAndCompany -->
+    <select id="listByCandidateAndCompany" resultType="java.util.LinkedHashMap">
+        SELECT c.id AS conversationId, c.job_id AS jobId, j.title AS jobTitle,
+               j.lifecycle_status AS jobLifecycleStatus
+        FROM conversation c
+        JOIN job j ON j.id = c.job_id
+        WHERE c.candidate_id = #{candidateId} AND j.company_id = #{companyId}
+        ORDER BY c.id DESC
+    </select>
+
+    <!-- 插入：backfillMissingConversations -->
+    <insert id="backfillMissingConversations">
+        INSERT INTO conversation (job_id, candidate_id, recruiter_id)
+        SELECT a.job_id, a.candidate_id, j.recruiter_id
+        FROM job_application a
+        JOIN job j ON j.id = a.job_id
+        LEFT JOIN conversation c ON c.job_id = a.job_id AND c.candidate_id = a.candidate_id
+        WHERE c.id IS NULL AND j.recruiter_id IS NOT NULL
+          AND a.created_at &gt;= #{cutoff}
+    </insert>
+
+    <!-- 查询：listStaleConversationIds -->
+    <select id="listStaleConversationIds" resultType="long">
+        SELECT id FROM conversation
+        WHERE COALESCE(last_message_at, created_at) &lt; #{cutoff}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- 删除：deleteMessagesByConversationIds -->
+    <delete id="deleteMessagesByConversationIds">
+        DELETE FROM message WHERE conversation_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </delete>
+
+    <!-- 删除：deleteConversationsByIds -->
+    <delete id="deleteConversationsByIds">
+        DELETE FROM conversation WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </delete>
+
+</mapper>

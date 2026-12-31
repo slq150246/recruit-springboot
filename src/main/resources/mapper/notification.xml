@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.NotificationMapper。
+  包含语句：insert:insertNotification、select:listByUser、select:countUnread、update:markRead、update:markAllRead。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.NotificationMapper">
+
+    <!-- 插入：insertNotification -->
+    <insert id="insertNotification" parameterType="com.recruit.domain.Notification" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notification (user_id, type, title, content, link)
+        VALUES (#{userId}, #{type}, #{title}, #{content}, #{link})
+    </insert>
+
+    <!-- 查询：listByUser -->
+    <select id="listByUser" resultType="java.util.LinkedHashMap">
+        SELECT id, user_id AS userId, type, title, content, link, read_at AS readAt, created_at AS createdAt
+        FROM notification
+        WHERE user_id = #{userId}
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 查询：countUnread -->
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(*) FROM notification WHERE user_id = #{userId} AND read_at IS NULL
+    </select>
+
+    <!-- 更新：markRead -->
+    <update id="markRead">
+        UPDATE notification SET read_at = #{now}
+        WHERE id = #{id} AND user_id = #{userId} AND read_at IS NULL
+    </update>
+
+    <!-- 更新：markAllRead -->
+    <update id="markAllRead">
+        UPDATE notification SET read_at = #{now}
+        WHERE user_id = #{userId} AND read_at IS NULL
+    </update>
+
+</mapper>

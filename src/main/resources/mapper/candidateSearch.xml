@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.CandidateSearchMapper。
+  包含语句：sql:searchableWhere、select:searchCandidates、select:countCandidates、select:findSearchableCandidate。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.CandidateSearchMapper">
+
+    <!-- 公共 SQL 片段：searchableWhere -->
+    <sql id="searchableWhere">
+        cp.consent_search_at IS NOT NULL
+        AND cp.resume_visibility IN ('ANONYMOUS', 'PUBLIC')
+        AND u.status = 'ACTIVE'
+        <if test="keyword != null and keyword != ''">
+            AND LOWER(CONCAT_WS(' ', cp.current_title, cp.job_intent, cp.major,
+                CAST(cp.skills AS CHAR), cp.education)) COLLATE utf8mb4_unicode_ci
+                LIKE CONCAT('%', LOWER(#{keyword}), '%')
+        </if>
+        <if test="city != null and city != ''">
+            AND cp.current_city = #{city}
+        </if>
+        <if test="minWorkYears != null">
+            AND cp.work_years &gt;= #{minWorkYears}
+        </if>
+        <if test="maxWorkYears != null">
+            AND cp.work_years &lt;= #{maxWorkYears}
+        </if>
+        <if test="education != null and education != ''">
+            <choose>
+                <when test="education == '其他'">
+                    AND cp.education = '其他'
+                </when>
+                <otherwise>
+                    AND (CASE cp.education
+                        WHEN '博士' THEN 7
+                        WHEN '硕士' THEN 6
+                        WHEN '本科' THEN 5
+                        WHEN '大专' THEN 4
+                        WHEN '中专/中技' THEN 3
+                        WHEN '高中' THEN 2
+                        WHEN '初中及以下' THEN 1
+                        ELSE 0
+                    END) &gt;= (CASE #{education}
+                        WHEN '博士' THEN 7
+                        WHEN '硕士' THEN 6
+                        WHEN '本科' THEN 5
+                        WHEN '大专' THEN 4
+                        WHEN '中专/中技' THEN 3
+                        WHEN '高中' THEN 2
+                        WHEN '初中及以下' THEN 1
+                        ELSE 0
+                    END)
+                </otherwise>
+            </choose>
+        </if>
+        <if test="skill != null and skill != ''">
+            AND CAST(cp.skills AS CHAR) COLLATE utf8mb4_unicode_ci LIKE CONCAT('%', #{skill}, '%')
+        </if>
+        <if test="onlyFavorites">
+            AND m.favorite = 1
+        </if>
+    </sql>
+
+    <!-- 查询：searchCandidates -->
+    <select id="searchCandidates" resultType="java.util.LinkedHashMap">
+        SELECT cp.id AS candidateId,
+               cp.user_id AS userId,
+               cp.real_name AS realName,
+               cp.current_city AS currentCity,
+               cp.education,
+               cp.major,
+               cp.work_years AS workYears,
+               cp.current_title AS currentTitle,
+               cp.current_company AS currentCompany,
+               cp.job_intent AS jobIntent,
+               cp.skills,
+               cp.resume_visibility AS resumeVisibility,
+               cp.completeness,
+               cp.last_active_at AS lastActiveAt,
+               cp.updated_at AS updatedAt,
+               COALESCE(m.favorite, 0) AS favorited,
+               m.tags AS markTags,
+               m.note AS markNote
+        FROM candidate_profile cp
+        JOIN user_account u ON u.id = cp.user_id
+        LEFT JOIN recruiter_candidate_mark m ON m.candidate_id = cp.id AND m.company_id = #{companyId}
+        WHERE <include refid="searchableWhere"/>
+        ORDER BY cp.last_active_at DESC, cp.updated_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 查询：countCandidates -->
+    <select id="countCandidates" resultType="long">
+        SELECT COUNT(*)
+        FROM candidate_profile cp
+        JOIN user_account u ON u.id = cp.user_id
+        LEFT JOIN recruiter_candidate_mark m ON m.candidate_id = cp.id AND m.company_id = #{companyId}
+        WHERE <include refid="searchableWhere"/>
+    </select>
+
+    <!-- 查询：findSearchableCandidate -->
+    <select id="findSearchableCandidate" resultType="java.util.LinkedHashMap">
+        SELECT cp.id AS candidateId,
+               cp.user_id AS userId,
+               cp.real_name AS realName,
+               cp.current_city AS currentCity,
+               cp.education,
+               cp.major,
+               cp.work_years AS workYears,
+               cp.current_title AS currentTitle,
+               cp.current_company AS currentCompany,
+               cp.job_intent AS jobIntent,
+               cp.skills,
+               cp.resume_text AS resumeText,
+               cp.resume_json AS resumeJson,
+               cp.resume_visibility AS resumeVisibility,
+               cp.completeness,
+               cp.last_active_at AS lastActiveAt,
+               cp.updated_at AS updatedAt,
+               COALESCE(m.favorite, 0) AS favorited,
+               m.tags AS markTags,
+               m.note AS markNote
+        FROM candidate_profile cp
+        JOIN user_account u ON u.id = cp.user_id
+        LEFT JOIN recruiter_candidate_mark m ON m.candidate_id = cp.id AND m.company_id = #{companyId}
+        WHERE cp.id = #{candidateId}
+          AND cp.consent_search_at IS NOT NULL
+          AND cp.resume_visibility IN ('ANONYMOUS', 'PUBLIC')
+          AND u.status = 'ACTIVE'
+    </select>
+
+</mapper>

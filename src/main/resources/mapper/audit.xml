@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.AuditMapper。
+  包含语句：insert:insertAudit、select:listRecent、select:countRecent。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.AuditMapper">
+
+    <!-- 插入：insertAudit -->
+    <insert id="insertAudit" parameterType="com.recruit.domain.AuditLog" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO audit_log (actor_user_id, actor_type, action, target_type, target_id, detail, ip, trace_id)
+        VALUES (#{actorUserId}, #{actorType}, #{action}, #{targetType}, #{targetId}, #{detail}, #{ip}, #{traceId})
+    </insert>
+
+    <!-- 查询：listRecent -->
+    <select id="listRecent" resultType="java.util.LinkedHashMap">
+        SELECT a.id AS logId,
+               a.actor_user_id AS actorUserId,
+               a.actor_type AS actorType,
+               a.action AS action,
+               a.target_type AS targetType,
+               a.target_id AS targetId,
+               a.detail AS detail,
+               a.ip AS ip,
+               a.created_at AS createdAt,
+               u.nickname AS actorNickname,
+               u.phone AS actorPhone
+        FROM audit_log a
+        LEFT JOIN user_account u ON u.id = a.actor_user_id
+        <where>
+            <if test="action != null and action != ''">
+                AND a.action = #{action}
+            </if>
+            <if test="targetType != null and targetType != ''">
+                AND a.target_type = #{targetType}
+            </if>
+            <if test="targetId != null">
+                AND a.target_id = #{targetId}
+            </if>
+            <if test="actorKeyword != null and actorKeyword != ''">
+                AND (
+                    LOCATE(#{actorKeyword}, COALESCE(u.nickname, '')) &gt; 0
+                    OR LOCATE(#{actorKeyword}, COALESCE(u.phone, '')) &gt; 0
+                )
+            </if>
+            <if test="detailKeyword != null and detailKeyword != ''">
+                AND LOCATE(#{detailKeyword}, COALESCE(a.detail, '')) &gt; 0
+            </if>
+        </where>
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countRecent -->
+    <select id="countRecent" resultType="long">
+        SELECT COUNT(*)
+        FROM audit_log a
+        LEFT JOIN user_account u ON u.id = a.actor_user_id
+        <where>
+            <if test="action != null and action != ''">
+                AND a.action = #{action}
+            </if>
+            <if test="targetType != null and targetType != ''">
+                AND a.target_type = #{targetType}
+            </if>
+            <if test="targetId != null">
+                AND a.target_id = #{targetId}
+            </if>
+            <if test="actorKeyword != null and actorKeyword != ''">
+                AND (
+                    LOCATE(#{actorKeyword}, COALESCE(u.nickname, '')) &gt; 0
+                    OR LOCATE(#{actorKeyword}, COALESCE(u.phone, '')) &gt; 0
+                )
+            </if>
+            <if test="detailKeyword != null and detailKeyword != ''">
+                AND LOCATE(#{detailKeyword}, COALESCE(a.detail, '')) &gt; 0
+            </if>
+        </where>
+    </select>
+
+</mapper>

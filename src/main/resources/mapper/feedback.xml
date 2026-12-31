@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.FeedbackMapper。
+  包含语句：insert:upsertFeedback、select:listNotInterestedJobIds。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.FeedbackMapper">
+
+    <!-- 插入：upsertFeedback -->
+    <insert id="upsertFeedback" parameterType="com.recruit.domain.CandidateFeedback">
+        INSERT INTO candidate_feedback (candidate_id, job_id, feedback_type, reason_codes, comment)
+        VALUES (#{candidateId}, #{jobId}, #{feedbackType}, #{reasonCodes}, #{comment})
+        ON DUPLICATE KEY UPDATE
+            reason_codes = VALUES(reason_codes),
+            comment = VALUES(comment)
+    </insert>
+
+    <!-- 查询：listNotInterestedJobIds -->
+    <select id="listNotInterestedJobIds" resultType="long">
+        SELECT job_id FROM candidate_feedback
+        WHERE candidate_id = #{candidateId} AND feedback_type = 'NOT_INTERESTED'
+        ORDER BY created_at DESC
+    </select>
+
+</mapper>

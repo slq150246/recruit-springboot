@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.InterviewMapper。
+  包含语句：insert:insertInterview、select:findById、update:updateInterview、select:listByCandidate、select:listByCompany。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.InterviewMapper">
+
+    <!-- 插入：insertInterview -->
+    <insert id="insertInterview" parameterType="com.recruit.domain.JobInterview" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job_interview
+        (application_id, job_id, candidate_id, company_id, recruiter_id, round_no, scheduled_at, duration_min,
+         location_type, location, status, note, created_by_user_id, confirmed_at)
+        VALUES
+        (#{applicationId}, #{jobId}, #{candidateId}, #{companyId}, #{recruiterId}, #{roundNo}, #{scheduledAt}, #{durationMin},
+         #{locationType}, #{location}, #{status}, #{note}, #{createdByUserId}, #{confirmedAt})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.JobInterview">
+        SELECT * FROM job_interview WHERE id = #{id}
+    </select>
+
+    <!-- 更新：updateInterview -->
+    <update id="updateInterview" parameterType="com.recruit.domain.JobInterview">
+        UPDATE job_interview
+        SET round_no = #{roundNo},
+            scheduled_at = #{scheduledAt},
+            duration_min = #{durationMin},
+            location_type = #{locationType},
+            location = #{location},
+            status = #{status},
+            note = #{note},
+            confirmed_at = #{confirmedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询：listByCandidate -->
+    <select id="listByCandidate" resultType="java.util.LinkedHashMap">
+        SELECT i.id AS interviewId, i.application_id AS applicationId, i.job_id AS jobId,
+               i.round_no AS roundNo, i.scheduled_at AS scheduledAt, i.duration_min AS durationMin,
+               i.location_type AS locationType, i.location, i.status, i.note,
+               i.confirmed_at AS confirmedAt, i.created_at AS createdAt,
+               j.title AS jobTitle, comp.name AS companyName, rp.real_name AS recruiterName,
+               rr.id AS rescheduleId, rr.proposed_at AS rescheduleProposedAt, rr.reason AS rescheduleReason
+        FROM job_interview i
+        JOIN job j ON j.id = i.job_id
+        JOIN company comp ON comp.id = i.company_id
+        LEFT JOIN recruiter_profile rp ON rp.id = i.recruiter_id
+        LEFT JOIN job_interview_reschedule rr ON rr.id = (
+            SELECT MAX(r2.id) FROM job_interview_reschedule r2
+            WHERE r2.interview_id = i.id AND r2.status = 'PENDING'
+        )
+        WHERE i.candidate_id = #{candidateId}
+        ORDER BY i.scheduled_at DESC, i.id DESC
+    </select>
+
+    <!-- 查询：listByCompany -->
+    <select id="listByCompany" resultType="java.util.LinkedHashMap">
+        SELECT i.id AS interviewId, i.application_id AS applicationId, i.job_id AS jobId,
+               i.round_no AS roundNo, i.scheduled_at AS scheduledAt, i.duration_min AS durationMin,
+               i.location_type AS locationType, i.location, i.status, i.note,
+               i.confirmed_at AS confirmedAt, i.created_at AS createdAt,
+               j.title AS jobTitle, comp.name AS companyName,
+               cand.real_name AS candidateName, cu.nickname AS candidateNickname,
+               cand.current_city AS candidateCity, cand.job_intent AS jobIntent,
+               rr.id AS rescheduleId, rr.proposed_at AS rescheduleProposedAt, rr.reason AS rescheduleReason
+        FROM job_interview i
+        JOIN job j ON j.id = i.job_id
+        JOIN company comp ON comp.id = i.company_id
+        LEFT JOIN candidate_profile cand ON cand.id = i.candidate_id
+        LEFT JOIN user_account cu ON cu.id = cand.user_id
+        LEFT JOIN job_interview_reschedule rr ON rr.id = (
+            SELECT MAX(r2.id) FROM job_interview_reschedule r2
+            WHERE r2.interview_id = i.id AND r2.status = 'PENDING'
+        )
+        WHERE i.company_id = #{companyId}
+        ORDER BY i.scheduled_at DESC, i.id DESC
+    </select>
+
+</mapper>

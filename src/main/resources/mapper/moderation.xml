@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.ModerationMapper。
+  包含语句：insert:insertViolation、select:findViolationByReportId、select:findViolationById、select:countConfirmedViolationsSince、update:revokeViolation、insert:insertPenalty、select:findPenaltyById、select:countActivePenaltyByCompany、select:listPenaltiesByCompany、select:listPenalties、select:countActivePenalties、select:listPenaltiesPaged、select:countPenalties、update:updatePenaltyStatus、update:expirePenalties、insert:insertAppeal、select:findAppealById、select:listAppeals、select:listAppealsPaged、select:countAppeals、select:listAppealsByCompany、update:resolveAppeal。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.ModerationMapper">
+
+    <!-- 插入：insertViolation -->
+    <insert id="insertViolation" parameterType="com.recruit.domain.Violation" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO violation (company_id, job_id, report_id, violation_type, description, status, confirmed_by, confirmed_at)
+        VALUES (#{companyId}, #{jobId}, #{reportId}, #{violationType}, #{description}, #{status}, #{confirmedBy}, #{confirmedAt})
+    </insert>
+
+    <!-- 查询：findViolationByReportId -->
+    <select id="findViolationByReportId" resultType="com.recruit.domain.Violation">
+        SELECT * FROM violation WHERE report_id = #{reportId} LIMIT 1
+    </select>
+
+    <!-- 查询：findViolationById -->
+    <select id="findViolationById" resultType="com.recruit.domain.Violation">
+        SELECT * FROM violation WHERE id = #{id}
+    </select>
+
+    <!-- 查询：countConfirmedViolationsSince -->
+    <select id="countConfirmedViolationsSince" resultType="long">
+        SELECT COUNT(*) FROM violation
+        WHERE company_id = #{companyId} AND status = 'CONFIRMED' AND confirmed_at >= #{since}
+    </select>
+
+    <!-- 更新：revokeViolation -->
+    <update id="revokeViolation">
+        UPDATE violation
+        SET status = 'REVOKED', revoked_by = #{revokedBy}, revoked_at = #{revokedAt}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 插入：insertPenalty -->
+    <insert id="insertPenalty" parameterType="com.recruit.domain.Penalty" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO penalty
+        (subject_type, subject_id, company_id, violation_id, penalty_type, duration_days, start_at, end_at,
+         status, reason, created_by)
+        VALUES
+        (#{subjectType}, #{subjectId}, #{companyId}, #{violationId}, #{penaltyType}, #{durationDays}, #{startAt}, #{endAt},
+         #{status}, #{reason}, #{createdBy})
+    </insert>
+
+    <!-- 查询：findPenaltyById -->
+    <select id="findPenaltyById" resultType="com.recruit.domain.Penalty">
+        SELECT * FROM penalty WHERE id = #{id}
+    </select>
+
+    <!-- 查询：countActivePenaltyByCompany -->
+    <select id="countActivePenaltyByCompany" resultType="long">
+        SELECT COUNT(*) FROM penalty
+        WHERE company_id = #{companyId}
+          AND status = 'ACTIVE'
+          AND (end_at IS NULL OR end_at > #{now})
+    </select>
+
+    <!-- 查询：listPenaltiesByCompany -->
+    <select id="listPenaltiesByCompany" resultType="java.util.LinkedHashMap">
+        SELECT id AS penaltyId, penalty_type AS penaltyType, duration_days AS durationDays,
+               start_at AS startAt, end_at AS endAt, status, reason, created_at AS createdAt
+        FROM penalty
+        WHERE company_id = #{companyId}
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 查询：listPenalties -->
+    <select id="listPenalties" resultType="java.util.LinkedHashMap">
+        SELECT p.id AS penaltyId, p.company_id AS companyId, c.name AS companyName,
+               p.penalty_type AS penaltyType, p.duration_days AS durationDays,
+               p.start_at AS startAt, p.end_at AS endAt, p.status, p.reason, p.created_at AS createdAt
+        FROM penalty p LEFT JOIN company c ON c.id = p.company_id
+        ORDER BY p.created_at DESC
+    </select>
+
+    <!-- 查询：countActivePenalties -->
+    <select id="countActivePenalties" resultType="long">
+        SELECT COUNT(*) FROM penalty WHERE status = 'ACTIVE'
+    </select>
+
+    <!-- 查询：listPenaltiesPaged -->
+    <select id="listPenaltiesPaged" resultType="java.util.LinkedHashMap">
+        SELECT p.id AS penaltyId, p.company_id AS companyId, c.name AS companyName,
+               p.penalty_type AS penaltyType, p.duration_days AS durationDays,
+               p.start_at AS startAt, p.end_at AS endAt, p.status, p.reason, p.created_at AS createdAt
+        FROM penalty p LEFT JOIN company c ON c.id = p.company_id
+        <where>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND p.company_id = #{companyId}
+            </if>
+        </where>
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countPenalties -->
+    <select id="countPenalties" resultType="long">
+        SELECT COUNT(*)
+        FROM penalty p LEFT JOIN company c ON c.id = p.company_id
+        <where>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND p.company_id = #{companyId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 更新：updatePenaltyStatus -->
+    <update id="updatePenaltyStatus">
+        UPDATE penalty
+        SET status = #{status},
+            revoked_by = COALESCE(#{revokedBy}, revoked_by),
+            revoked_at = COALESCE(#{revokedAt}, revoked_at)
+        WHERE id = #{id}
+    </update>
+
+    <!-- 更新：expirePenalties -->
+    <update id="expirePenalties">
+        UPDATE penalty
+        SET status = 'EXPIRED'
+        WHERE status = 'ACTIVE' AND end_at IS NOT NULL AND end_at &lt;= #{now}
+    </update>
+
+    <!-- 插入：insertAppeal -->
+    <insert id="insertAppeal" parameterType="com.recruit.domain.Appeal" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO appeal (penalty_id, violation_id, company_id, appellant_user_id, reason, evidence, status)
+        VALUES (#{penaltyId}, #{violationId}, #{companyId}, #{appellantUserId}, #{reason}, #{evidence}, #{status})
+    </insert>
+
+    <!-- 查询：findAppealById -->
+    <select id="findAppealById" resultType="com.recruit.domain.Appeal">
+        SELECT * FROM appeal WHERE id = #{id}
+    </select>
+
+    <!-- 查询：listAppeals -->
+    <select id="listAppeals" resultType="java.util.LinkedHashMap">
+        SELECT ap.id AS appealId, ap.penalty_id AS penaltyId, ap.company_id AS companyId, c.name AS companyName,
+               ap.reason, ap.status, ap.created_at AS createdAt, ap.resolved_at AS resolvedAt,
+               p.penalty_type AS penaltyType, p.duration_days AS durationDays, p.status AS penaltyStatus
+        FROM appeal ap
+        LEFT JOIN company c ON c.id = ap.company_id
+        LEFT JOIN penalty p ON p.id = ap.penalty_id
+        <where>
+            <if test="status != null and status != ''">
+                ap.status = #{status}
+            </if>
+        </where>
+        ORDER BY ap.created_at DESC
+    </select>
+
+    <!-- 查询：listAppealsPaged -->
+    <select id="listAppealsPaged" resultType="java.util.LinkedHashMap">
+        SELECT ap.id AS appealId, ap.penalty_id AS penaltyId, ap.company_id AS companyId, c.name AS companyName,
+               ap.reason, ap.status, ap.created_at AS createdAt, ap.resolved_at AS resolvedAt,
+               p.penalty_type AS penaltyType, p.duration_days AS durationDays, p.status AS penaltyStatus
+        FROM appeal ap
+        LEFT JOIN company c ON c.id = ap.company_id
+        LEFT JOIN penalty p ON p.id = ap.penalty_id
+        <where>
+            <if test="status != null and status != ''">
+                AND ap.status = #{status}
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND ap.company_id = #{companyId}
+            </if>
+        </where>
+        ORDER BY ap.created_at DESC, ap.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <!-- 查询：countAppeals -->
+    <select id="countAppeals" resultType="long">
+        SELECT COUNT(*)
+        FROM appeal ap
+        LEFT JOIN company c ON c.id = ap.company_id
+        <where>
+            <if test="status != null and status != ''">
+                ap.status = #{status}
+            </if>
+            <if test="companyName != null and companyName != ''">
+                AND LOCATE(#{companyName}, COALESCE(c.name, '')) &gt; 0
+            </if>
+            <if test="companyId != null">
+                AND ap.company_id = #{companyId}
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询：listAppealsByCompany -->
+    <select id="listAppealsByCompany" resultType="java.util.LinkedHashMap">
+        SELECT ap.id AS appealId, ap.penalty_id AS penaltyId, ap.reason, ap.status,
+               ap.created_at AS createdAt, ap.resolved_at AS resolvedAt,
+               p.penalty_type AS penaltyType, p.duration_days AS durationDays, p.status AS penaltyStatus
+        FROM appeal ap
+        LEFT JOIN penalty p ON p.id = ap.penalty_id
+        WHERE ap.company_id = #{companyId}
+        ORDER BY ap.created_at DESC
+    </select>
+
+    <!-- 更新：resolveAppeal -->
+    <update id="resolveAppeal">
+        UPDATE appeal
+        SET status = #{status}, resolved_by = #{resolvedBy},
+            resolution_note = #{resolutionNote}, resolved_at = #{resolvedAt}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.DictionaryMapper。
+  包含语句：select:listAll、select:listActive、select:findById、delete:deleteById、select:findByName、insert:insert、update:update。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.DictionaryMapper">
+
+    <resultMap id="DictionaryOptionMap" type="com.recruit.domain.DictionaryOption">
+        <id column="id" property="id"/>
+        <result column="option_type" property="optionType"/>
+        <result column="category" property="category"/>
+        <result column="name" property="name"/>
+        <result column="sort" property="sort"/>
+        <result column="active" property="active"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 查询：listAll -->
+    <select id="listAll" resultMap="DictionaryOptionMap">
+        SELECT id, option_type, category, name, sort, active, created_at, updated_at
+        FROM dictionary_option
+        ORDER BY option_type, sort, id
+    </select>
+
+    <!-- 查询：listActive -->
+    <select id="listActive" resultMap="DictionaryOptionMap">
+        SELECT id, option_type, category, name, sort, active, created_at, updated_at
+        FROM dictionary_option
+        WHERE option_type = #{optionType} AND active = 1
+        ORDER BY sort, id
+    </select>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultMap="DictionaryOptionMap">
+        SELECT id, option_type, category, name, sort, active, created_at, updated_at
+        FROM dictionary_option WHERE id = #{id}
+    </select>
+
+    <!-- 删除：deleteById -->
+    <delete id="deleteById">
+        DELETE FROM dictionary_option WHERE id = #{id}
+    </delete>
+
+    <!-- 查询：findByName -->
+    <select id="findByName" resultMap="DictionaryOptionMap">
+        SELECT id, option_type, category, name, sort, active, created_at, updated_at
+        FROM dictionary_option
+        WHERE option_type = #{optionType} AND name = #{name}
+        LIMIT 1
+    </select>
+
+    <!-- 插入：insert -->
+    <insert id="insert" parameterType="com.recruit.domain.DictionaryOption" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO dictionary_option (option_type, category, name, sort, active)
+        VALUES (#{optionType}, #{category}, #{name}, #{sort}, #{active})
+    </insert>
+
+    <!-- 更新：update -->
+    <update id="update" parameterType="com.recruit.domain.DictionaryOption">
+        UPDATE dictionary_option
+        SET category = #{category},
+            sort = #{sort},
+            active = #{active}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

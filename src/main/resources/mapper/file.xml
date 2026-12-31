@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.FileMapper。
+  包含语句：insert:insertFile、select:findFileById、select:findFilesByIds、select:listResumeFilesByOwner、delete:deleteFile。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.FileMapper">
+
+    <!-- 插入：insertFile -->
+    <insert id="insertFile" parameterType="com.recruit.domain.FileObject" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO file_object
+        (owner_user_id, purpose, original_name, storage_path, file_type, mime_type, size_bytes, sha256,
+         access_level, status, retention_until)
+        VALUES
+        (#{ownerUserId}, #{purpose}, #{originalName}, #{storagePath}, #{fileType}, #{mimeType}, #{sizeBytes}, #{sha256},
+         #{accessLevel}, #{status}, #{retentionUntil})
+    </insert>
+
+    <!-- 查询：findFileById -->
+    <select id="findFileById" resultType="com.recruit.domain.FileObject">
+        SELECT * FROM file_object WHERE id = #{id} AND status = 'ACTIVE'
+    </select>
+
+    <!-- 查询：findFilesByIds -->
+    <select id="findFilesByIds" resultType="com.recruit.domain.FileObject">
+        SELECT * FROM file_object
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+          AND status = 'ACTIVE'
+    </select>
+
+    <!-- 查询：listResumeFilesByOwner -->
+    <select id="listResumeFilesByOwner" resultType="com.recruit.domain.FileObject">
+        SELECT * FROM file_object
+        WHERE owner_user_id = #{ownerUserId} AND purpose = 'RESUME' AND status = 'ACTIVE'
+    </select>
+
+    <!-- 删除：deleteFile -->
+    <delete id="deleteFile">
+        DELETE FROM file_object WHERE id = #{id}
+    </delete>
+
+</mapper>

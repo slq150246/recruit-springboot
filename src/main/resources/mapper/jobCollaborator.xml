@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.JobCollaboratorMapper。
+  包含语句：select:isCollaborator、select:listRecruiterIdsByJob、select:listJobIdsByRecruiter、insert:insertIgnore、delete:deleteByJob、delete:deleteByRecruiter。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.JobCollaboratorMapper">
+
+    <!-- 查询：isCollaborator -->
+    <select id="isCollaborator" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM job_collaborator
+        WHERE job_id = #{jobId} AND recruiter_id = #{recruiterId}
+    </select>
+
+    <!-- 查询：listRecruiterIdsByJob -->
+    <select id="listRecruiterIdsByJob" resultType="long">
+        SELECT recruiter_id FROM job_collaborator
+        WHERE job_id = #{jobId}
+        ORDER BY id
+    </select>
+
+    <!-- 查询：listJobIdsByRecruiter -->
+    <select id="listJobIdsByRecruiter" resultType="long">
+        SELECT job_id FROM job_collaborator
+        WHERE recruiter_id = #{recruiterId}
+    </select>
+
+    <!-- 插入：insertIgnore -->
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO job_collaborator (job_id, recruiter_id, created_by_user_id)
+        VALUES (#{jobId}, #{recruiterId}, #{createdByUserId})
+    </insert>
+
+    <!-- 删除：deleteByJob -->
+    <delete id="deleteByJob">
+        DELETE FROM job_collaborator WHERE job_id = #{jobId}
+    </delete>
+
+    <!-- 删除：deleteByRecruiter -->
+    <delete id="deleteByRecruiter">
+        DELETE FROM job_collaborator WHERE recruiter_id = #{recruiterId}
+    </delete>
+
+</mapper>

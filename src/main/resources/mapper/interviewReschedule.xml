@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!--
+  文件说明：MyBatis SQL 映射文件，对应 com.recruit.mapper.InterviewRescheduleMapper。
+  包含语句：insert:insertReschedule、select:findById、select:findPendingByInterview、update:updateResolve。
+  实现说明：这里只写数据库读写；业务校验、权限和事务由上层 Service 控制。
+-->
+<mapper namespace="com.recruit.mapper.InterviewRescheduleMapper">
+
+    <!-- 插入：insertReschedule -->
+    <insert id="insertReschedule" parameterType="com.recruit.domain.JobInterviewReschedule"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO job_interview_reschedule
+        (interview_id, requested_by_user_id, proposed_at, reason, status)
+        VALUES
+        (#{interviewId}, #{requestedByUserId}, #{proposedAt}, #{reason}, #{status})
+    </insert>
+
+    <!-- 查询：findById -->
+    <select id="findById" resultType="com.recruit.domain.JobInterviewReschedule">
+        SELECT * FROM job_interview_reschedule WHERE id = #{id}
+    </select>
+
+    <!-- 查询：findPendingByInterview -->
+    <select id="findPendingByInterview" resultType="com.recruit.domain.JobInterviewReschedule">
+        SELECT * FROM job_interview_reschedule
+        WHERE interview_id = #{interviewId} AND status = 'PENDING'
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 更新：updateResolve -->
+    <update id="updateResolve">
+        UPDATE job_interview_reschedule
+        SET status = #{status},
+            resolved_by_user_id = #{resolvedByUserId},
+            resolved_at = #{resolvedAt}
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+</mapper>
