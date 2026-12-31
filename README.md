@@ -8,10 +8,7 @@
 http://localhost:8080
 ```
 
-前端地址：
-```text
-https://github.com/slq150246/recruit-vue3.git
-```
+前端地址：[recruit-vue](https://github.com/slq150246/recruit-vue3)
 
 当前实现状态：
 
