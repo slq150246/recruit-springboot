@@ -8,6 +8,11 @@
 http://localhost:8080
 ```
 
+前端地址：
+```text
+https://github.com/slq150246/recruit-vue3.git
+```
+
 当前实现状态：
 
 - 岗位搜索使用 **规则匹配 + Elasticsearch 召回**
